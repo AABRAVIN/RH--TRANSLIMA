@@ -12,6 +12,16 @@ dist
 dist-ssr
 *.local
 
+# Segredos / variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore.rules.lock
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
