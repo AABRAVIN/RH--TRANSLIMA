@@ -11,10 +11,12 @@
   },
   "dependencies": {
     "date-fns": "^4.4.0",
+    "firebase": "^12.19.0",
     "lucide-react": "^1.52.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router-dom": "^7.18.4"
+    "react-router-dom": "^7.18.4",
+    "vite-plugin-pwa": "^2.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.18",

@@ -7,10 +7,13 @@ import Documentos from './pages/Documentos';
 import Controle from './pages/Controle';
 import Funcionarios from './pages/Funcionarios';
 import ConfigExames from './pages/ConfigExames';
-import { UserCheck, Activity, Settings } from 'lucide-react';
+import Login from './pages/Login';
+import { useAuth } from './lib/useAuth.js';
+import { UserCheck, Activity, Settings, LogOut } from 'lucide-react';
 
 function App() {
   const navigate = useNavigate();
+  const { usuario, carregando, sair } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [results, setResults] = useState([]);
 
@@ -33,6 +36,19 @@ function App() {
     setSearchTerm('');
     navigate('/funcionarios');
   };
+
+  if (carregando) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-app)', color: 'var(--text-muted)', fontWeight: 500 }}>
+        Carregando...
+      </div>
+    );
+  }
+
+  if (!usuario) {
+    return <Login />;
+  }
+
   return (
     <div className="app-container">
       <div className="sidebar">
@@ -96,8 +112,12 @@ function App() {
             <div className="avatar">RH</div>
             <div className="user-info">
               <span className="name">Departamento Pessoal</span>
-              <span className="role">Administrador</span>
+              <span className="role">{usuario.email}</span>
             </div>
+            <button onClick={sair} title="Sair" aria-label="Sair"
+              style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '10px', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--danger)', transition: 'all 0.2s ease' }}>
+              <LogOut size={18} />
+            </button>
           </div>
         </header>
 
