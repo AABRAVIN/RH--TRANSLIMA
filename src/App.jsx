@@ -11,7 +11,7 @@ import Alertas from './pages/Alertas';
 import Login from './pages/Login';
 import { useAuth } from './lib/useAuth.js';
 import { getAlertasPendentes } from './utils/alertas.js';
-import { sincronizarNaEntrada, observarDados } from './lib/sync.js';
+import { sincronizarNaEntrada, observarDados, observarStatusNuvem } from './lib/sync.js';
 import { UserCheck, Activity, Settings, LogOut, Bell, Menu, X } from 'lucide-react';
 
 function App() {
@@ -22,6 +22,7 @@ function App() {
   const [menuAberto, setMenuAberto] = useState(false);
   const [totalPendentes, setTotalPendentes] = useState(0);
   const [sincronizado, setSincronizado] = useState(false);
+  const [statusNuvem, setStatusNuvem] = useState('conectando');
   const [versaoDados, setVersaoDados] = useState(0);
   const location = useLocation();
 
@@ -56,6 +57,12 @@ function App() {
       clearTimeout(liberar);
       if (pararObservacao) pararObservacao();
     };
+  }, [usuario]);
+
+  // Mostra na tela se a nuvem está conectada ou falhando
+  useEffect(() => {
+    if (!usuario) return;
+    return observarStatusNuvem(setStatusNuvem);
   }, [usuario]);
 
   useEffect(() => {
@@ -211,6 +218,18 @@ function App() {
             </button>
           </div>
         </header>
+
+        {statusNuvem === 'erro' && (
+          <div style={{ background: '#fef2f2', borderBottom: '1px solid #fecaca', color: '#991b1b', padding: '0.5rem 1rem', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <span>⚠ A nuvem não está sincronizando — os dados salvos aqui não aparecem no outro aparelho.</span>
+            <button
+              onClick={() => window.location.reload()}
+              style={{ background: '#991b1b', color: '#fff', border: 'none', borderRadius: '6px', padding: '0.25rem 0.75rem', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
+            >
+              Tentar de novo
+            </button>
+          </div>
+        )}
 
         <div className="page-wrapper fade-in" key={versaoDados}>
           <Routes>

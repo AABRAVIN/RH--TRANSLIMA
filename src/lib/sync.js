@@ -24,6 +24,26 @@ const comTimeout = (promise, ms = TIMEOUT_MS) =>
     )
   ]);
 
+/* ===== Status visível da conexão com a nuvem ===== */
+let ouvinteStatus = null;
+
+/**
+ * Observa o estado da nuvem: 'conectando' | 'ok' | 'erro'.
+ * Retorna a função para parar de observar.
+ */
+export function observarStatusNuvem(aoMudar) {
+  ouvinteStatus = aoMudar;
+  return () => {
+    if (ouvinteStatus === aoMudar) ouvinteStatus = null;
+  };
+}
+
+const mudarStatus = (status) => {
+  if (ouvinteStatus) {
+    try { ouvinteStatus(status); } catch { /* ignora */ }
+  }
+};
+
 /**
  * Salva nos dois lugares: localStorage (rápido, offline, como sempre)
  * e Firestore (para aparecer em qualquer aparelho).
@@ -36,8 +56,12 @@ export async function salvarDado(chave, valor) {
       valor: json,
       atualizadoEm: new Date().toISOString()
     }));
+    mudarStatus('ok');
+    return true;
   } catch (erro) {
+    mudarStatus('erro');
     console.warn(`Falha ao sincronizar "${chave}" com a nuvem:`, erro);
+    return false;
   }
 }
 
@@ -48,6 +72,8 @@ export async function salvarDado(chave, valor) {
  */
 export async function sincronizarNaEntrada() {
   let alterou = false;
+  let sucessos = 0;
+  let falhas = 0;
 
   await Promise.all(CHAVES_DADOS.map(async (chave) => {
     try {
@@ -64,11 +90,14 @@ export async function sincronizarNaEntrada() {
       } else if (local) {
         await comTimeout(setDoc(ref, { valor: local, atualizadoEm: new Date().toISOString() }));
       }
+      sucessos++;
     } catch (erro) {
+      falhas++;
       console.warn(`Falha ao sincronizar "${chave}":`, erro);
     }
   }));
 
+  mudarStatus(falhas > 0 && sucessos === 0 ? 'erro' : 'ok');
   return alterou;
 }
 
@@ -104,11 +133,13 @@ export function observarDados(aoAtualizar) {
         // O primeiro snapshot é o carregamento inicial (feito por sincronizarNaEntrada)
         if (primeiroSnapshot) {
           primeiroSnapshot = false;
+          mudarStatus('ok');
           return;
         }
         if (mudou && aoAtualizar) aoAtualizar();
       },
       (erro) => {
+        mudarStatus('erro');
         console.warn('Falha ao observar a nuvem:', erro);
       }
     );
