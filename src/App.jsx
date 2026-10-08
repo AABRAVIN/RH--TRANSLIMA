@@ -34,12 +34,18 @@ function App() {
     let ativo = true;
     let pararObservacao = null;
 
+    // Rede de segurança: nunca ficar preso na tela "Sincronizando..."
+    const liberar = setTimeout(() => {
+      if (ativo) setSincronizado(true);
+    }, 10000);
+
     (async () => {
       try {
         await sincronizarNaEntrada();
       } catch (erro) {
         console.warn('Sincronização inicial falhou (app segue offline):', erro);
       }
+      clearTimeout(liberar);
       if (!ativo) return;
       setSincronizado(true);
       pararObservacao = observarDados(() => setVersaoDados(v => v + 1));
@@ -47,6 +53,7 @@ function App() {
 
     return () => {
       ativo = false;
+      clearTimeout(liberar);
       if (pararObservacao) pararObservacao();
     };
   }, [usuario]);

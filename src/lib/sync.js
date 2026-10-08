@@ -13,6 +13,17 @@ export const CHAVES_DADOS = [
   'contato_exames_rh'
 ];
 
+// Tempo máximo que esperamos a nuvem responder antes de seguir offline
+const TIMEOUT_MS = 8000;
+
+const comTimeout = (promise, ms = TIMEOUT_MS) =>
+  Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('timeout: nuvem não respondeu')), ms)
+    )
+  ]);
+
 /**
  * Salva nos dois lugares: localStorage (rápido, offline, como sempre)
  * e Firestore (para aparecer em qualquer aparelho).
@@ -21,10 +32,10 @@ export async function salvarDado(chave, valor) {
   const json = JSON.stringify(valor);
   localStorage.setItem(chave, json);
   try {
-    await setDoc(doc(db, COLECAO, chave), {
+    await comTimeout(setDoc(doc(db, COLECAO, chave), {
       valor: json,
       atualizadoEm: new Date().toISOString()
-    });
+    }));
   } catch (erro) {
     console.warn(`Falha ao sincronizar "${chave}" com a nuvem:`, erro);
   }
@@ -33,7 +44,7 @@ export async function salvarDado(chave, valor) {
 /**
  * Na entrada: baixa os dados da nuvem para o aparelho.
  * Se a nuvem ainda não tem dados mas o aparelho tem, sobe os dados (migração automática).
- * Retorna true se algum dado local foi alterado.
+ * Nunca trava: após o timeout segue com os dados locais.
  */
 export async function sincronizarNaEntrada() {
   let alterou = false;
@@ -41,7 +52,7 @@ export async function sincronizarNaEntrada() {
   await Promise.all(CHAVES_DADOS.map(async (chave) => {
     try {
       const ref = doc(db, COLECAO, chave);
-      const snap = await getDoc(ref);
+      const snap = await comTimeout(getDoc(ref));
       const local = localStorage.getItem(chave);
 
       if (snap.exists()) {
@@ -51,7 +62,7 @@ export async function sincronizarNaEntrada() {
           alterou = true;
         }
       } else if (local) {
-        await setDoc(ref, { valor: local, atualizadoEm: new Date().toISOString() });
+        await comTimeout(setDoc(ref, { valor: local, atualizadoEm: new Date().toISOString() }));
       }
     } catch (erro) {
       console.warn(`Falha ao sincronizar "${chave}":`, erro);
@@ -73,33 +84,38 @@ export function observarDados(aoAtualizar) {
 
   let primeiroSnapshot = true;
 
-  pararObservacao = onSnapshot(
-    collection(db, COLECAO),
-    (snapshot) => {
-      let mudou = false;
+  try {
+    pararObservacao = onSnapshot(
+      collection(db, COLECAO),
+      (snapshot) => {
+        let mudou = false;
 
-      snapshot.docs.forEach((d) => {
-        const chave = d.id;
-        if (!CHAVES_DADOS.includes(chave)) return;
-        const remoto = d.data()?.valor;
-        const local = localStorage.getItem(chave);
-        if (typeof remoto === 'string' && remoto !== local) {
-          localStorage.setItem(chave, remoto);
-          mudou = true;
+        snapshot.docs.forEach((d) => {
+          const chave = d.id;
+          if (!CHAVES_DADOS.includes(chave)) return;
+          const remoto = d.data()?.valor;
+          const local = localStorage.getItem(chave);
+          if (typeof remoto === 'string' && remoto !== local) {
+            localStorage.setItem(chave, remoto);
+            mudou = true;
+          }
+        });
+
+        // O primeiro snapshot é o carregamento inicial (feito por sincronizarNaEntrada)
+        if (primeiroSnapshot) {
+          primeiroSnapshot = false;
+          return;
         }
-      });
-
-      // O primeiro snapshot é o carregamento inicial (feito por sincronizarNaEntrada)
-      if (primeiroSnapshot) {
-        primeiroSnapshot = false;
-        return;
+        if (mudou && aoAtualizar) aoAtualizar();
+      },
+      (erro) => {
+        console.warn('Falha ao observar a nuvem:', erro);
       }
-      if (mudou && aoAtualizar) aoAtualizar();
-    },
-    (erro) => {
-      console.warn('Falha ao observar a nuvem:', erro);
-    }
-  );
+    );
+  } catch (erro) {
+    console.warn('Falha ao iniciar observação da nuvem:', erro);
+    return () => {};
+  }
 
   return () => {
     if (pararObservacao) {
