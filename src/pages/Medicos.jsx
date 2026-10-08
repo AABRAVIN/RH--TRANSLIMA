@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { salvarDado } from '../lib/sync';
+import { TIPOS_LOCAL, getTipoLocal } from '../utils/data';
 
 export default function Medicos() {
   const [medicos, setMedicos] = useState([]);
@@ -85,10 +86,18 @@ export default function Medicos() {
             <div className="form-group">
               <label className="form-label">Tipo</label>
               <select className="form-control" name="tipo" value={formData.tipo} onChange={handleChange}>
-                <option value="medico">Médico (Medicina do Trabalho)</option>
-                <option value="clinica">Clínica (Exames Específicos)</option>
-                <option value="laboratorio">Laboratório (Exames Laboratoriais)</option>
+                {TIPOS_LOCAL.map(t => (
+                  <option key={t.id} value={t.id}>{t.label}</option>
+                ))}
               </select>
+              {(() => {
+                const t = getTipoLocal(formData.tipo);
+                return (
+                  <div style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: t.texto, background: t.cor, padding: '0.4rem 0.7rem', borderRadius: '8px', fontWeight: 600 }}>
+                    {t.descricao}
+                  </div>
+                );
+              })()}
             </div>
             <div className="form-group">
               <label className="form-label">Nome do Médico/Clínica/Laboratório</label>
@@ -113,19 +122,26 @@ export default function Medicos() {
         <div className="card">
           <h2 style={{marginBottom: '1.5rem', color: 'var(--primary-color)'}}>Lista de Cadastrados</h2>
           <div style={{maxHeight: '500px', overflowY: 'auto'}}>
-            {medicos.map(medico => (
-              <div key={medico.id} className="doctor-card">
-                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem'}}>
-                  <div style={{flex: '1 1 220px', minWidth: 0}}>
-                    <div className="doctor-name">{medico.nome} <span style={{fontSize:'0.8rem', backgroundColor:'#e5e7eb', padding:'2px 6px', borderRadius:'4px', marginLeft:'8px'}}>{medico.tipo}</span></div>
-                    <div className="doctor-details"><strong>Local:</strong> {medico.local}</div>
-                    <div className="doctor-details"><strong>Endereço:</strong> {medico.endereco}</div>
-                    {medico.maps && <div className="doctor-details"><strong>Maps:</strong> <a href={medico.maps} target="_blank" rel="noreferrer">Abrir Link</a></div>}
+            {medicos.map(medico => {
+              const t = getTipoLocal(medico.tipo);
+              return (
+                <div key={medico.id} className="doctor-card">
+                  <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem'}}>
+                    <div style={{flex: '1 1 220px', minWidth: 0}}>
+                      <div className="doctor-name" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        {medico.nome}
+                        <span style={{ fontSize: '0.72rem', backgroundColor: t.cor, color: t.texto, padding: '2px 8px', borderRadius: '9999px', fontWeight: 700 }}>{t.label}</span>
+                      </div>
+                      <div className="doctor-details" style={{ fontSize: '0.8rem', color: t.texto }}>{t.descricao}</div>
+                      <div className="doctor-details"><strong>Local:</strong> {medico.local}</div>
+                      <div className="doctor-details"><strong>Endereço:</strong> {medico.endereco}</div>
+                      {medico.maps && <div className="doctor-details"><strong>Maps:</strong> <a href={medico.maps} target="_blank" rel="noreferrer">Abrir Link</a></div>}
+                    </div>
+                    <button onClick={() => handleDelete(medico.id)} className="btn btn-danger" style={{padding: '0.35rem 0.75rem', fontSize: '0.85rem'}}>Excluir</button>
                   </div>
-                  <button onClick={() => handleDelete(medico.id)} className="btn btn-danger" style={{padding: '0.35rem 0.75rem', fontSize: '0.85rem'}}>Excluir</button>
                 </div>
-              </div>
-            ))}
+              );
+            })}
             {medicos.length === 0 && <p style={{color: 'var(--text-secondary)'}}>Nenhum médico ou clínica cadastrado.</p>}
           </div>
         </div>

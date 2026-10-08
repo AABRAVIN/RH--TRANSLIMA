@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, Bell } from 'lucide-react';
-import { FUNCOES, TIPOS_EXAME, getExamesNecessarios } from '../utils/data';
+import { FUNCOES, TIPOS_EXAME, getExamesNecessarios, getTipoLocal } from '../utils/data';
 import { getAlertasPendentes } from '../utils/alertas';
 import { salvarDado } from '../lib/sync';
-import { format } from 'date-fns';
 
 export default function Agendamento() {
   const [funcionarios, setFuncionarios] = useState([]);
@@ -69,6 +68,19 @@ export default function Agendamento() {
     hora: '',
     data: ''
   });
+
+  const [examesSelecionados, setExamesSelecionados] = useState([]);
+
+  // Ao mudar função ou tipo, marca todos os exames por padrão
+  useEffect(() => {
+    setExamesSelecionados(getExamesNecessarios(formData.funcao, formData.tipo));
+  }, [formData.funcao, formData.tipo]);
+
+  const alternarExame = (exame) => {
+    setExamesSelecionados(prev =>
+      prev.includes(exame) ? prev.filter(e => e !== exame) : [...prev, exame]
+    );
+  };
 
   useEffect(() => {
     const preId = location.state?.funcionarioId;
@@ -138,11 +150,16 @@ Data desejada: ${formatData(formData.dataDesejada)}`;
 
   const gerarAgendamento = () => {
     const tipoNome = TIPOS_EXAME.find(t => t.id === formData.tipo)?.label || '';
-    const exames = getExamesNecessarios(formData.funcao, formData.tipo);
+    const exames = examesSelecionados;
     const medico = medicos.find(m => m.id.toString() === agendamentoData.medicoId);
     
     if (!medico) {
-      alert("Selecione um médico ou clínica.");
+      alert("Selecione um médico, clínica ou laboratório.");
+      return;
+    }
+
+    if (exames.length === 0) {
+      alert("Marque pelo menos um exame para a mensagem.");
       return;
     }
 
@@ -152,11 +169,15 @@ Data desejada: ${formatData(formData.dataDesejada)}`;
       return `${day}/${month}/${year}`;
     };
 
-    let msg = `*AGENDAMENTO ${medico.tipo === 'clinica' ? 'DE EXAMES' : 'MÉDICO'}*
+    const tipoLocal = getTipoLocal(medico.tipo);
+    const tituloLocal = medico.tipo === 'laboratorio' ? 'LABORATORIAL'
+      : medico.tipo === 'clinica' ? 'DE EXAMES' : 'MÉDICO';
+
+    let msg = `*AGENDAMENTO ${tituloLocal}*
 Colaborador: *${formData.nome.toUpperCase()}*
 Tipo: ${tipoNome.toLowerCase()}
+Local: ${tipoLocal.label} - ${medico.local}
 Data/Hora: ${formatData(agendamentoData.data || formData.dataDesejada)} às ${agendamentoData.hora}
-Local: ${medico.local}
 Endereço: ${medico.endereco}
 
 *Exames Agendados:*
@@ -166,6 +187,7 @@ Localização Maps: ${medico.maps}
 *Favor levar documento com foto*${medico.tipo === 'medico' ? ' e cartão vacina.' : '.'}`;
 
     setAgendamentoMsg(msg);
+    salvarNoControle(true);
   };
 
   const copyToClipboard = (text) => {
@@ -173,35 +195,50 @@ Localização Maps: ${medico.maps}
     alert('Copiado para a área de transferência!');
   };
 
-  const salvarNoControle = () => {
+  const salvarNoControle = (silencioso = false) => {
     if(!formData.nome || !formData.tipo) {
-      alert("Selecione um funcionário e o tipo de exame.");
+      if (!silencioso) alert("Selecione um funcionário e o tipo de exame.");
       return;
     }
     const saved = localStorage.getItem('agendamentos_rh');
     const agendamentos = saved ? JSON.parse(saved) : [];
     
     const tipoNome = TIPOS_EXAME.find(t => t.id === formData.tipo)?.label || '';
-    const exames = getExamesNecessarios(formData.funcao, formData.tipo);
+    const exames = examesSelecionados;
     const medico = medicos.find(m => m.id.toString() === agendamentoData.medicoId);
 
-    const novoAgendamento = {
-      id: Date.now(),
+    // Se já existe agendamento em aberto do mesmo funcionário e tipo, atualiza em vez de duplicar
+    const idxAberto = agendamentos.findIndex(a =>
+      String(a.funcionarioId) === String(formData.funcionarioId) &&
+      a.tipoNome === tipoNome &&
+      a.status !== 'Finalizado'
+    );
+
+    const dados = {
       funcionarioId: formData.funcionarioId,
       nome: formData.nome,
       funcao: formData.funcao,
       tipoNome,
       exames,
       medicoNome: medico ? medico.nome : '',
+      medicoTipo: medico ? (medico.tipo || 'medico') : '',
       data: agendamentoData.data || formData.dataDesejada,
       hora: agendamentoData.hora,
       status: agendamentoData.data && medico ? 'Agendado' : 'Pendente',
-      dataCriacao: new Date().toISOString()
+      atualizadoEm: new Date().toISOString()
     };
 
-    const updated = [...agendamentos, novoAgendamento];
+    let updated;
+    if (idxAberto >= 0) {
+      updated = agendamentos.map((a, i) =>
+        i === idxAberto ? { ...a, ...dados } : a
+      );
+    } else {
+      updated = [...agendamentos, { id: Date.now(), dataCriacao: new Date().toISOString(), ...dados }];
+    }
+
     salvarDado('agendamentos_rh', updated);
-    alert("Agendamento salvo no Controle de Exames com sucesso!");
+    if (!silencioso) alert("Agendamento salvo no Controle de Exames com sucesso!");
   };
 
   return (
@@ -330,11 +367,24 @@ Localização Maps: ${medico.maps}
           <h2 style={{marginBottom: '1.5rem', color: 'var(--primary-color)'}}>2. Confirmação de Agendamento</h2>
           
           <div className="form-group">
-            <label className="form-label">Médico/Clínica/Laboratório</label>
+            <label className="form-label">Local do Agendamento</label>
             <select className="form-control" name="medicoId" value={agendamentoData.medicoId} onChange={handleAgendamentoChange}>
               <option value="">Selecione o local...</option>
-              {medicos.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
+              {medicos.map(m => {
+                const t = getTipoLocal(m.tipo);
+                return <option key={m.id} value={m.id}>[{t.label}] {m.nome}</option>;
+              })}
             </select>
+            {(() => {
+              const m = medicos.find(x => x.id.toString() === agendamentoData.medicoId);
+              if (!m) return null;
+              const t = getTipoLocal(m.tipo);
+              return (
+                <div style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: t.texto, background: t.cor, padding: '0.4rem 0.7rem', borderRadius: '8px', fontWeight: 600 }}>
+                  {t.label}: {t.descricao}
+                </div>
+              );
+            })()}
           </div>
 
           <div className="grid-2">
@@ -349,17 +399,31 @@ Localização Maps: ${medico.maps}
           </div>
 
           <div className="form-group">
-            <label className="form-label">Exames Calculados</label>
+            <label className="form-label">Exames Calculados <span style={{ fontWeight: 400, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>(desmarque os que NÃO serão feitos neste local)</span></label>
             <div className="exam-list">
               {getExamesNecessarios(formData.funcao, formData.tipo).map((exame, idx) => (
-                <div key={idx} className="exam-item">
-                   ✅ {exame}
-                </div>
+                <label
+                  key={idx}
+                  className="exam-item"
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', padding: '0.5rem 0.75rem' }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={examesSelecionados.includes(exame)}
+                    onChange={() => alternarExame(exame)}
+                  />
+                  {exame}
+                </label>
               ))}
               {getExamesNecessarios(formData.funcao, formData.tipo).length === 0 && (
                 <span style={{color: 'var(--text-secondary)'}}>Preencha função e tipo de exame.</span>
               )}
             </div>
+            {getExamesNecessarios(formData.funcao, formData.tipo).length > 0 && (
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>
+                {examesSelecionados.length} de {getExamesNecessarios(formData.funcao, formData.tipo).length} exame(s) na mensagem
+              </div>
+            )}
           </div>
 
           <button className="btn btn-primary" onClick={gerarAgendamento} style={{width: '100%', marginTop: '1rem'}}>
@@ -373,13 +437,19 @@ Localização Maps: ${medico.maps}
                 <button className="btn btn-success" style={{padding: '0.25rem 0.75rem', fontSize: '0.875rem'}} onClick={() => copyToClipboard(agendamentoMsg)}>Copiar</button>
               </div>
               <pre className="message-box">{agendamentoMsg}</pre>
+              <div style={{ marginTop: '0.75rem', background: '#d1fae5', color: '#065f46', padding: '0.5rem 0.9rem', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 600 }}>
+                ✓ Agendamento salvo automaticamente no Controle de Exames — acompanhe por lá o status até o finalizado.
+              </div>
             </div>
           )}
 
           <div style={{marginTop: '2rem', borderTop: '1px solid var(--border-color)', paddingTop: '1.5rem'}}>
-            <button className="btn btn-primary" onClick={salvarNoControle} style={{width: '100%', backgroundColor: 'var(--secondary-color)'}}>
-              Salvar Processo no Controle de Exames
+            <button className="btn btn-primary" onClick={() => salvarNoControle(false)} style={{width: '100%', backgroundColor: 'var(--secondary-color)'}}>
+              Salvar sem Gerar Mensagem
             </button>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.5rem', textAlign: 'center' }}>
+              (ao gerar a mensagem de confirmação, o agendamento já é salvo automaticamente)
+            </div>
           </div>
         </div>
       </div>

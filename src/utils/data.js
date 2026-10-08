@@ -18,6 +18,34 @@ export const TIPOS_EXAME = [
   { id: "Mud", label: "Mudança de Função" }
 ];
 
+/* Tipos de local onde os exames são realizados */
+export const TIPOS_LOCAL = [
+  {
+    id: 'medico',
+    label: 'Médico',
+    descricao: 'Consulta clínica, avaliação clínica ocupacional, acuidade visual',
+    cor: '#dbeafe',
+    texto: '#1e40af'
+  },
+  {
+    id: 'clinica',
+    label: 'Clínica',
+    descricao: 'Fonoaudiologia (audiometria), exames de imagem (RX, ecografia) e outros exames específicos',
+    cor: '#f3e8ff',
+    texto: '#6b21a8'
+  },
+  {
+    id: 'laboratorio',
+    label: 'Laboratório',
+    descricao: 'Exames de sangue, urina, fezes, toxicológico e demais exames laboratoriais',
+    cor: '#dcfce7',
+    texto: '#166534'
+  }
+];
+
+export const getTipoLocal = (id) =>
+  TIPOS_LOCAL.find(t => t.id === id) || TIPOS_LOCAL[0];
+
 export const CHECKLIST_DOCUMENTOS = [
   "CPF",
   "Foto 3X4",

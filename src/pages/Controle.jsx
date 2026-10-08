@@ -18,6 +18,13 @@ export default function Controle() {
     salvarDado('agendamentos_rh', updated);
   };
 
+  const handleExcluir = (id) => {
+    if (!window.confirm('Deseja realmente excluir este agendamento?')) return;
+    const updated = agendamentos.filter(a => a.id !== id);
+    setAgendamentos(updated);
+    salvarDado('agendamentos_rh', updated);
+  };
+
   const getStatusBadge = (status) => {
     const colors = {
       'Pendente': { bg: '#fee2e2', color: '#991b1b' },
@@ -108,7 +115,8 @@ export default function Controle() {
               <tr style={{borderBottom: '2px solid var(--border-color)', textAlign: 'left'}}>
                 <th style={{padding: '1rem'}}>Colaborador</th>
                 <th style={{padding: '1rem'}}>Tipo</th>
-                <th style={{padding: '1rem'}}>Data / Clínica</th>
+                <th style={{padding: '1rem'}}>Exames</th>
+                <th style={{padding: '1rem'}}>Data / Local</th>
                 <th style={{padding: '1rem'}}>Status</th>
                 <th style={{padding: '1rem'}}>Pendências</th>
                 <th style={{padding: '1rem'}}>Validade (Alertas)</th>
@@ -123,6 +131,9 @@ export default function Controle() {
                     <span style={{fontSize: '0.8rem', color: 'var(--text-secondary)'}}>{a.funcao}</span>
                   </td>
                   <td style={{padding: '1rem'}}>{a.tipoNome}</td>
+                  <td style={{padding: '1rem', fontSize: '0.8rem', color: 'var(--text-secondary)', maxWidth: '220px' }}>
+                    {(a.exames || []).join(', ') || '-'}
+                  </td>
                   <td style={{padding: '1rem'}}>
                     {a.data ? `${a.data.split('-').reverse().join('/')} às ${a.hora}` : 'Não definido'}<br/>
                     <span style={{fontSize: '0.8rem', color: 'var(--text-secondary)'}}>{a.medicoNome || 'Sem clínica vinculada'}</span>
@@ -149,9 +160,9 @@ export default function Controle() {
                   <td style={{padding: '1rem'}}>
                     {getAlertasValidade(a)}
                   </td>
-                  <td style={{padding: '1rem'}}>
+                  <td style={{padding: '1rem', whiteSpace: 'nowrap'}}>
                     {a.status !== 'Finalizado' && (
-                      <button className="btn btn-success" style={{padding: '0.25rem 0.5rem', fontSize: '0.8rem'}} onClick={() => {
+                      <button className="btn btn-success" style={{padding: '0.25rem 0.5rem', fontSize: '0.8rem', marginBottom: '0.4rem'}} onClick={() => {
                         const d = prompt("Qual a data de realização dos exames? (YYYY-MM-DD)", new Date().toISOString().split('T')[0]);
                         if(d) {
                           const updated = agendamentos.map(ag => ag.id === a.id ? { ...ag, status: 'Finalizado', dataRealizacao: d } : ag);
@@ -160,12 +171,14 @@ export default function Controle() {
                         }
                       }}>Concluir</button>
                     )}
+                    <br/>
+                    <button className="btn btn-danger" style={{padding: '0.25rem 0.5rem', fontSize: '0.8rem'}} onClick={() => handleExcluir(a.id)}>Excluir</button>
                   </td>
                 </tr>
               ))}
               {agendamentos.length === 0 && (
                 <tr>
-                  <td colSpan="7" style={{padding: '1rem', textAlign: 'center', color: 'var(--text-secondary)'}}>
+                  <td colSpan="8" style={{padding: '1rem', textAlign: 'center', color: 'var(--text-secondary)'}}>
                     Nenhum agendamento registrado ainda.
                   </td>
                 </tr>
