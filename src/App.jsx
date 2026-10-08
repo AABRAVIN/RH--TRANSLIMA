@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Routes, Route, NavLink, useNavigate } from 'react-router-dom';
+import { Routes, Route, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Calendar, Users, FileText } from 'lucide-react';
 import Agendamento from './pages/Agendamento';
 import Medicos from './pages/Medicos';
@@ -7,15 +7,59 @@ import Documentos from './pages/Documentos';
 import Controle from './pages/Controle';
 import Funcionarios from './pages/Funcionarios';
 import ConfigExames from './pages/ConfigExames';
+import Alertas from './pages/Alertas';
 import Login from './pages/Login';
 import { useAuth } from './lib/useAuth.js';
-import { UserCheck, Activity, Settings, LogOut } from 'lucide-react';
+import { getAlertasPendentes } from './utils/alertas.js';
+import { sincronizarNaEntrada, observarDados } from './lib/sync.js';
+import { UserCheck, Activity, Settings, LogOut, Bell, Menu, X } from 'lucide-react';
 
 function App() {
   const navigate = useNavigate();
   const { usuario, carregando, sair } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [results, setResults] = useState([]);
+  const [menuAberto, setMenuAberto] = useState(false);
+  const [totalPendentes, setTotalPendentes] = useState(0);
+  const [sincronizado, setSincronizado] = useState(false);
+  const [versaoDados, setVersaoDados] = useState(0);
+  const location = useLocation();
+
+  // Ao logar: baixa os dados da nuvem (grátis - Firestore) e observa mudanças
+  useEffect(() => {
+    if (!usuario) {
+      setSincronizado(false);
+      return;
+    }
+    let ativo = true;
+    let pararObservacao = null;
+
+    (async () => {
+      try {
+        await sincronizarNaEntrada();
+      } catch (erro) {
+        console.warn('Sincronização inicial falhou (app segue offline):', erro);
+      }
+      if (!ativo) return;
+      setSincronizado(true);
+      pararObservacao = observarDados(() => setVersaoDados(v => v + 1));
+    })();
+
+    return () => {
+      ativo = false;
+      if (pararObservacao) pararObservacao();
+    };
+  }, [usuario]);
+
+  useEffect(() => {
+    if (usuario) {
+      try {
+        setTotalPendentes(getAlertasPendentes().length);
+      } catch {
+        setTotalPendentes(0);
+      }
+    }
+  }, [usuario, location, versaoDados]);
 
   useEffect(() => {
     if (searchTerm.length > 1) {
@@ -32,10 +76,13 @@ function App() {
     }
   }, [searchTerm]);
 
-  const goToFuncionario = () => {
+  const goToFuncionario = (funcionario) => {
     setSearchTerm('');
-    navigate('/funcionarios');
+    setMenuAberto(false);
+    navigate('/funcionarios', { state: { editarId: funcionario.id } });
   };
+
+  const fecharMenu = () => setMenuAberto(false);
 
   if (carregando) {
     return (
@@ -49,40 +96,70 @@ function App() {
     return <Login />;
   }
 
+  if (!sincronizado) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-app)', color: 'var(--text-muted)', fontWeight: 500 }}>
+        Sincronizando dados...
+      </div>
+    );
+  }
+
   return (
     <div className="app-container">
-      <div className="sidebar">
+      {menuAberto && <div className="sidebar-overlay" onClick={fecharMenu} />}
+      <div className={`sidebar ${menuAberto ? 'sidebar-open' : ''}`}>
         <div className="sidebar-title" style={{ padding: '1.5rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
           <img src="/logo.png" alt="Translima" style={{ width: '100%', maxWidth: '180px', objectFit: 'contain', backgroundColor: 'white', padding: '15px', borderRadius: '12px' }} />
           <span style={{ fontSize: '1.4rem', fontWeight: '800', color: '#ffffff', letterSpacing: '2px', textTransform: 'uppercase' }}>Recursos Humanos</span>
         </div>
         
-        <NavLink to="/funcionarios" className={({isActive}) => isActive ? "nav-link active" : "nav-link"}>
+        <NavLink to="/funcionarios" className={({isActive}) => isActive ? "nav-link active" : "nav-link"} onClick={fecharMenu}>
           <UserCheck size={20} />
           Funcionários
         </NavLink>
 
-        <NavLink to="/" className={({isActive}) => isActive ? "nav-link active" : "nav-link"}>
+        <NavLink to="/" className={({isActive}) => isActive ? "nav-link active" : "nav-link"} onClick={fecharMenu}>
           <Calendar size={20} />
           Agendamentos
         </NavLink>
+
+        <NavLink to="/alertas" className={({isActive}) => isActive ? "nav-link active" : "nav-link"} onClick={fecharMenu}>
+          <Bell size={20} />
+          Alertas de Exames
+          {totalPendentes > 0 && (
+            <span style={{
+              marginLeft: 'auto',
+              background: '#ef4444',
+              color: '#fff',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              padding: '0.1rem 0.5rem',
+              borderRadius: '9999px',
+              minWidth: '22px',
+              textAlign: 'center',
+              lineHeight: '1.4'
+            }}>
+              {totalPendentes}
+            </span>
+          )}
+        </NavLink>
         
-        <NavLink to="/controle" className={({isActive}) => isActive ? "nav-link active" : "nav-link"}>
+        <NavLink to="/controle" className={({isActive}) => isActive ? "nav-link active" : "nav-link"} onClick={fecharMenu}>
           <Activity size={20} />
           Controle de Exames
         </NavLink>
 
-        <NavLink to="/config-exames" className={({isActive}) => isActive ? "nav-link active" : "nav-link"}>
+        <NavLink to="/config-exames" className={({isActive}) => isActive ? "nav-link active" : "nav-link"} onClick={fecharMenu}>
           <Settings size={20} />
           Regras de Exames
         </NavLink>
         
-        <NavLink to="/medicos" className={({isActive}) => isActive ? "nav-link active" : "nav-link"}>
+        <NavLink to="/medicos" className={({isActive}) => isActive ? "nav-link active" : "nav-link"} onClick={fecharMenu}>
           <Users size={20} />
           Médicos / Clínicas / Labs
         </NavLink>
         
-        <NavLink to="/documentos" className={({isActive}) => isActive ? "nav-link active" : "nav-link"}>
+        <NavLink to="/documentos" className={({isActive}) => isActive ? "nav-link active" : "nav-link"} onClick={fecharMenu}>
           <FileText size={20} />
           Documentos
         </NavLink>
@@ -90,6 +167,13 @@ function App() {
 
       <div className="main-content">
         <header className="top-header">
+          <button
+            className="menu-toggle"
+            onClick={() => setMenuAberto(v => !v)}
+            aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
+          >
+            {menuAberto ? <X size={22} /> : <Menu size={22} />}
+          </button>
           <div className="search-bar" style={{ position: 'relative' }}>
              <input 
                 type="text" 
@@ -100,7 +184,7 @@ function App() {
              {results.length > 0 && (
                <div style={{ position: 'absolute', top: '110%', left: 0, right: 0, background: 'white', borderRadius: '10px', boxShadow: '0 10px 25px rgba(0,0,0,0.1)', zIndex: 50, overflow: 'hidden', border: '1px solid var(--border-color)' }}>
                  {results.map(r => (
-                   <div key={r.id} onClick={goToFuncionario} style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-color)', cursor: 'pointer' }} className="search-result-item">
+                   <div key={r.id} onClick={() => goToFuncionario(r)} style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-color)', cursor: 'pointer' }} className="search-result-item">
                      <div style={{ fontWeight: 600, color: 'var(--text-dark)' }}>{r.nome}</div>
                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>CPF: {r.cpf} - {r.funcao}</div>
                    </div>
@@ -121,10 +205,11 @@ function App() {
           </div>
         </header>
 
-        <div className="page-wrapper fade-in">
+        <div className="page-wrapper fade-in" key={versaoDados}>
           <Routes>
           <Route path="/" element={<Agendamento />} />
           <Route path="/funcionarios" element={<Funcionarios />} />
+          <Route path="/alertas" element={<Alertas />} />
           <Route path="/controle" element={<Controle />} />
           <Route path="/config-exames" element={<ConfigExames />} />
           <Route path="/medicos" element={<Medicos />} />

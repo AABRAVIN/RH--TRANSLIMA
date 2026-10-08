@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { CHECKLIST_DOCUMENTOS } from '../utils/data';
+import { salvarDado } from '../lib/sync';
 
 export default function Documentos() {
   const [funcionarios, setFuncionarios] = useState([]);
@@ -71,7 +72,7 @@ export default function Documentos() {
     const historicoAtualizado = historico.filter(h => h.funcionarioId !== funcionarioId);
     historicoAtualizado.push(novoRegistro);
     setHistorico(historicoAtualizado);
-    localStorage.setItem('documentos_rh', JSON.stringify(historicoAtualizado));
+    salvarDado('documentos_rh', historicoAtualizado);
 
     // Copy Message
     if (pendingItems.length === 0) {
@@ -98,7 +99,7 @@ export default function Documentos() {
     if (window.confirm("Deseja realmente remover este registro do histórico?")) {
       const historicoAtualizado = historico.filter(h => h.funcionarioId !== id);
       setHistorico(historicoAtualizado);
-      localStorage.setItem('documentos_rh', JSON.stringify(historicoAtualizado));
+      salvarDado('documentos_rh', historicoAtualizado);
       
       // Se estava com esse funcionario selecionado, limpa
       if (funcionarioId === id) {
@@ -116,7 +117,7 @@ export default function Documentos() {
 
       <div className="grid-2">
         <div className="card">
-          <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem'}}>
+          <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.5rem'}}>
             <h2 style={{color: 'var(--primary-color)', margin: 0}}>Checklist de Admissão</h2>
           </div>
           
@@ -158,8 +159,8 @@ export default function Documentos() {
             ) : (
               historico.sort((a,b) => new Date(b.dataEnvio) - new Date(a.dataEnvio)).map(h => (
                 <div key={h.funcionarioId} className="doctor-card">
-                  <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start'}}>
-                    <div>
+                  <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem'}}>
+                    <div style={{flex: '1 1 220px', minWidth: 0}}>
                       <div className="doctor-name">{h.nome}</div>
                       <div className="doctor-details"><strong>Função:</strong> {h.funcao}</div>
                       <div className="doctor-details">

@@ -1,15 +1,34 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { FUNCOES } from '../utils/data';
+import { salvarDado } from '../lib/sync';
 
 export default function Funcionarios() {
   const [funcionarios, setFuncionarios] = useState([]);
   const [formData, setFormData] = useState({ id: null, nome: '', cpf: '', nascimento: '', funcao: '' });
   const [isEditing, setIsEditing] = useState(false);
+  const location = useLocation();
 
   useEffect(() => {
     const saved = localStorage.getItem('funcionarios_rh');
     if (saved) setFuncionarios(JSON.parse(saved));
   }, []);
+
+  useEffect(() => {
+    const editarId = location.state?.editarId;
+    if (editarId === undefined || editarId === null) return;
+
+    const saved = localStorage.getItem('funcionarios_rh');
+    const lista = saved ? JSON.parse(saved) : [];
+    const func = lista.find(f => String(f.id) === String(editarId));
+    if (func) {
+      setFormData(func);
+      setIsEditing(true);
+      const main = document.querySelector('.main-content');
+      if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [location.state]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -31,7 +50,7 @@ export default function Funcionarios() {
     }
 
     setFuncionarios(updated);
-    localStorage.setItem('funcionarios_rh', JSON.stringify(updated));
+    salvarDado('funcionarios_rh', updated);
     setFormData({ id: null, nome: '', cpf: '', nascimento: '', funcao: '' });
     setIsEditing(false);
   };
@@ -45,7 +64,7 @@ export default function Funcionarios() {
     if (window.confirm("Deseja realmente excluir este funcionário?")) {
       const updated = funcionarios.filter(f => f.id !== id);
       setFuncionarios(updated);
-      localStorage.setItem('funcionarios_rh', JSON.stringify(updated));
+      salvarDado('funcionarios_rh', updated);
     }
   };
 
@@ -104,8 +123,8 @@ export default function Funcionarios() {
           <h2 style={{ marginBottom: '1.5rem', color: 'var(--primary-color)' }}>Lista de Funcionários</h2>
           <div style={{ maxHeight: '500px', overflowY: 'auto' }}>
             {funcionarios.map(f => (
-              <div key={f.id} className="doctor-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
+              <div key={f.id} className="doctor-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                   <div className="doctor-name">{f.nome}</div>
                   <div className="doctor-details"><strong>CPF:</strong> {f.cpf} | <strong>Nascimento:</strong> {f.nascimento ? f.nascimento.split('-').reverse().join('/') : '-'}</div>
                   <div className="doctor-details"><strong>Função:</strong> {f.funcao}</div>

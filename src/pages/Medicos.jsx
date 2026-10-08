@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { salvarDado } from '../lib/sync';
 
 export default function Medicos() {
   const [medicos, setMedicos] = useState([]);
@@ -34,7 +35,7 @@ export default function Medicos() {
         }
       ];
       setMedicos(defaultMedicos);
-      localStorage.setItem('medicos_rh', JSON.stringify(defaultMedicos));
+      salvarDado('medicos_rh', defaultMedicos);
     }
   }, []);
 
@@ -57,7 +58,7 @@ export default function Medicos() {
 
     const updatedMedicos = [...medicos, newMedico];
     setMedicos(updatedMedicos);
-    localStorage.setItem('medicos_rh', JSON.stringify(updatedMedicos));
+    salvarDado('medicos_rh', updatedMedicos);
     
     setFormData({ nome: '', local: '', endereco: '', maps: '', tipo: 'medico' });
     alert("Médico/Clínica adicionado com sucesso!");
@@ -67,7 +68,7 @@ export default function Medicos() {
     if(window.confirm("Deseja realmente remover?")) {
       const updated = medicos.filter(m => m.id !== id);
       setMedicos(updated);
-      localStorage.setItem('medicos_rh', JSON.stringify(updated));
+      salvarDado('medicos_rh', updated);
     }
   }
 
@@ -114,8 +115,8 @@ export default function Medicos() {
           <div style={{maxHeight: '500px', overflowY: 'auto'}}>
             {medicos.map(medico => (
               <div key={medico.id} className="doctor-card">
-                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start'}}>
-                  <div>
+                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem'}}>
+                  <div style={{flex: '1 1 220px', minWidth: 0}}>
                     <div className="doctor-name">{medico.nome} <span style={{fontSize:'0.8rem', backgroundColor:'#e5e7eb', padding:'2px 6px', borderRadius:'4px', marginLeft:'8px'}}>{medico.tipo}</span></div>
                     <div className="doctor-details"><strong>Local:</strong> {medico.local}</div>
                     <div className="doctor-details"><strong>Endereço:</strong> {medico.endereco}</div>

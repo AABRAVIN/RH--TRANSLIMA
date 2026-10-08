@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { FUNCOES, TIPOS_EXAME } from '../utils/data';
+import { salvarDado } from '../lib/sync';
 
 export default function ConfigExames() {
   const [config, setConfig] = useState({});
@@ -34,7 +35,7 @@ export default function ConfigExames() {
         }
       });
       setConfig(defaultConfig);
-      localStorage.setItem('config_exames', JSON.stringify(defaultConfig));
+      salvarDado('config_exames', defaultConfig);
     }
   }, []);
 
@@ -54,7 +55,7 @@ export default function ConfigExames() {
       }
 
       const newConfig = { ...prev, [selectedFuncao]: currentFunc };
-      localStorage.setItem('config_exames', JSON.stringify(newConfig));
+      salvarDado('config_exames', newConfig);
       return newConfig;
     });
   };
@@ -71,7 +72,7 @@ export default function ConfigExames() {
       }
       
       const newConfig = { ...prev, [selectedFuncao]: currentFunc };
-      localStorage.setItem('config_exames', JSON.stringify(newConfig));
+      salvarDado('config_exames', newConfig);
       return newConfig;
     });
     setNewExame('');
@@ -84,7 +85,7 @@ export default function ConfigExames() {
         delete currentFunc[exame];
         
         const newConfig = { ...prev, [selectedFuncao]: currentFunc };
-        localStorage.setItem('config_exames', JSON.stringify(newConfig));
+        salvarDado('config_exames', newConfig);
         return newConfig;
       });
     }
@@ -161,7 +162,7 @@ export default function ConfigExames() {
 
             <div style={{background: 'var(--bg-app)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-color)'}}>
               <h3 style={{fontSize: '1.1rem', marginBottom: '1rem'}}>Adicionar Novo Exame à Função</h3>
-              <form onSubmit={handleAddExame} style={{display: 'flex', gap: '1rem', alignItems: 'center'}}>
+              <form onSubmit={handleAddExame} style={{display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap'}}>
                 <input 
                   type="text" 
                   className="form-control" 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { differenceInDays, parseISO, addMonths } from 'date-fns';
+import { salvarDado } from '../lib/sync';
 
 export default function Controle() {
   const [agendamentos, setAgendamentos] = useState([]);
@@ -14,7 +15,7 @@ export default function Controle() {
   const handleStatusChange = (id, newStatus) => {
     const updated = agendamentos.map(a => a.id === id ? { ...a, status: newStatus } : a);
     setAgendamentos(updated);
-    localStorage.setItem('agendamentos_rh', JSON.stringify(updated));
+    salvarDado('agendamentos_rh', updated);
   };
 
   const getStatusBadge = (status) => {
@@ -155,7 +156,7 @@ export default function Controle() {
                         if(d) {
                           const updated = agendamentos.map(ag => ag.id === a.id ? { ...ag, status: 'Finalizado', dataRealizacao: d } : ag);
                           setAgendamentos(updated);
-                          localStorage.setItem('agendamentos_rh', JSON.stringify(updated));
+                          salvarDado('agendamentos_rh', updated);
                         }
                       }}>Concluir</button>
                     )}

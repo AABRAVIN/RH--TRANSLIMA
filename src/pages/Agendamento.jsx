@@ -1,9 +1,20 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { AlertTriangle, Bell } from 'lucide-react';
 import { FUNCOES, TIPOS_EXAME, getExamesNecessarios } from '../utils/data';
+import { getAlertasPendentes } from '../utils/alertas';
+import { salvarDado } from '../lib/sync';
 import { format } from 'date-fns';
 
 export default function Agendamento() {
   const [funcionarios, setFuncionarios] = useState([]);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [pendentes, setPendentes] = useState([]);
+
+  useEffect(() => {
+    setPendentes(getAlertasPendentes());
+  }, [location.key]);
   
   const [formData, setFormData] = useState({
     empresa: 'L P LIMA TRANSPORTE DE CARGAS E SERVIÇOS',
@@ -49,7 +60,7 @@ export default function Agendamento() {
         }
       ];
       setMedicos(defaultMedicos);
-      localStorage.setItem('medicos_rh', JSON.stringify(defaultMedicos));
+      salvarDado('medicos_rh', defaultMedicos);
     }
   }, []);
 
@@ -58,6 +69,29 @@ export default function Agendamento() {
     hora: '',
     data: ''
   });
+
+  useEffect(() => {
+    const preId = location.state?.funcionarioId;
+    if (preId === undefined || preId === null) return;
+
+    const saved = localStorage.getItem('funcionarios_rh');
+    const lista = saved ? JSON.parse(saved) : [];
+    const func = lista.find(f => String(f.id) === String(preId));
+    if (func) {
+      setFormData(prev => ({
+        ...prev,
+        funcionarioId: String(func.id),
+        nome: func.nome,
+        cpf: func.cpf,
+        nascimento: func.nascimento,
+        funcao: func.funcao,
+        tipo: 'Per'
+      }));
+      const main = document.querySelector('.main-content');
+      if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [location.state]);
 
   const handleFuncionarioSelect = (e) => {
     const id = e.target.value;
@@ -166,7 +200,7 @@ Localização Maps: ${medico.maps}
     };
 
     const updated = [...agendamentos, novoAgendamento];
-    localStorage.setItem('agendamentos_rh', JSON.stringify(updated));
+    salvarDado('agendamentos_rh', updated);
     alert("Agendamento salvo no Controle de Exames com sucesso!");
   };
 
@@ -175,6 +209,57 @@ Localização Maps: ${medico.maps}
       <div className="page-header">
         <h1 className="page-title">Agendamento de Exames</h1>
       </div>
+
+      {pendentes.length > 0 && (
+        <div
+          onClick={() => navigate('/alertas')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '1rem',
+            flexWrap: 'wrap',
+            background: '#fff7ed',
+            border: '1px solid #fed7aa',
+            borderLeft: '5px solid var(--warning)',
+            borderRadius: '14px',
+            padding: '1rem 1.25rem',
+            marginBottom: '2rem',
+            cursor: 'pointer'
+          }}
+        >
+          <div style={{
+            width: '46px',
+            height: '46px',
+            borderRadius: '12px',
+            background: '#ffedd5',
+            color: '#9a3412',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0
+          }}>
+            <AlertTriangle size={24} />
+          </div>
+          <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+            <div style={{ fontWeight: 700, color: '#9a3412', fontSize: '1rem' }}>
+              {pendentes.length} funcionário(s) precisam fazer exames
+            </div>
+            <div style={{ fontSize: '0.85rem', color: '#9a3412', opacity: 0.85 }}>
+              {pendentes.filter(p => p.status === 'VENCIDO').length} vencido(s) ·{' '}
+              {pendentes.filter(p => p.status === 'VENCENDO').length} vencendo em até 30 dias ·{' '}
+              {pendentes.filter(p => p.status === 'SEM_REGISTRO').length} sem registro
+            </div>
+          </div>
+          <button
+            className="btn btn-primary"
+            style={{ padding: '0.6rem 1.1rem', fontSize: '0.85rem' }}
+            onClick={(e) => { e.stopPropagation(); navigate('/alertas'); }}
+          >
+            <Bell size={15} />
+            Ver alertas
+          </button>
+        </div>
+      )}
 
       <div className="grid-2">
         <div className="card">
