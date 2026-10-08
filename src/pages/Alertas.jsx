@@ -59,6 +59,7 @@ export default function Alertas() {
   const [contatos, setContatos] = useState({});
   const [popupPedido, setPopupPedido] = useState(null);
   const [tipoExame, setTipoExame] = useState('Periódico');
+  const [popupCard, setPopupCard] = useState(null);
 
   useEffect(() => {
     setContatos(getContatos());
@@ -129,13 +130,13 @@ export default function Alertas() {
   };
 
   const resumoCards = [
-    { titulo: 'Vencidos', valor: vencidos.length, cor: '#dc2626', bg: '#fee2e2' },
-    { titulo: 'Vencendo em 30 dias', valor: vencendo.length, cor: '#9a3412', bg: '#ffedd5' },
-    { titulo: 'Sem registro', valor: semRegistro.length, cor: '#854d0e', bg: '#fef08a' },
-    { titulo: 'Total a fazer', valor: pendentes.length, cor: '#1e40af', bg: '#dbeafe' },
-    { titulo: 'Não contactados', valor: naoContactados, cor: '#374151', bg: '#f3f4f6' },
-    { titulo: 'Mensagem enviada', valor: enviados, cor: '#1e40af', bg: '#dbeafe' },
-    { titulo: 'Dia confirmado', valor: confirmados, cor: '#065f46', bg: '#d1fae5' }
+    { titulo: 'Vencidos', valor: vencidos.length, cor: '#dc2626', bg: '#fee2e2', lista: vencidos },
+    { titulo: 'Vencendo em 30 dias', valor: vencendo.length, cor: '#9a3412', bg: '#ffedd5', lista: vencendo },
+    { titulo: 'Sem registro', valor: semRegistro.length, cor: '#854d0e', bg: '#fef08a', lista: semRegistro },
+    { titulo: 'Total a fazer', valor: pendentes.length, cor: '#1e40af', bg: '#dbeafe', lista: pendentes },
+    { titulo: 'Não contactados', valor: naoContactados, cor: '#374151', bg: '#f3f4f6', lista: pendentes.filter(a => contatoDe(a) === 'nao_contactado') },
+    { titulo: 'Mensagem enviada', valor: enviados, cor: '#1e40af', bg: '#dbeafe', lista: pendentes.filter(a => contatoDe(a) === 'enviado') },
+    { titulo: 'Dia confirmado', valor: confirmados, cor: '#065f46', bg: '#d1fae5', lista: pendentes.filter(a => contatoDe(a) === 'confirmado') }
   ];
 
   const botoesContato = (a) => {
@@ -329,9 +330,28 @@ export default function Alertas() {
         <div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
             {resumoCards.map(c => (
-              <div key={c.titulo} className="card" style={{ padding: '1.25rem', marginBottom: 0, background: c.bg, border: 'none' }}>
+              <div
+                key={c.titulo}
+                className="card"
+                role="button"
+                tabIndex={0}
+                onClick={() => setPopupCard(c)}
+                onKeyDown={(e) => { if (e.key === 'Enter') setPopupCard(c); }}
+                style={{
+                  padding: '1.25rem', marginBottom: 0, background: c.bg, border: 'none',
+                  cursor: c.valor > 0 ? 'pointer' : 'default',
+                  transition: 'transform 0.15s ease, box-shadow 0.15s ease'
+                }}
+                onMouseEnter={(e) => { if (c.valor > 0) { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 6px 16px rgba(0,0,0,0.12)'; } }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = ''; }}
+              >
                 <div style={{ fontSize: '0.8rem', fontWeight: 700, color: c.cor, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{c.titulo}</div>
                 <div style={{ fontSize: '2rem', fontWeight: 800, color: c.cor, marginTop: '0.35rem' }}>{c.valor}</div>
+                {c.valor > 0 && (
+                  <div style={{ fontSize: '0.7rem', color: c.cor, opacity: 0.7, marginTop: '0.35rem', fontWeight: 600 }}>
+                    clique para ver quem
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -422,6 +442,87 @@ export default function Alertas() {
               </button>
               <button className="btn btn-success" onClick={confirmarPopupPedido}>
                 <Copy size={15} /> Copiar mensagem
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {popupCard && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zIndex: 200, padding: '1rem'
+          }}
+          onClick={() => setPopupCard(null)}
+        >
+          <div
+            className="card"
+            style={{
+              width: '100%', maxWidth: '480px', margin: 0, maxHeight: '85vh', overflowY: 'auto',
+              borderTop: `5px solid ${popupCard.cor}`
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.35rem', gap: '0.5rem' }}>
+              <h2 style={{ fontSize: '1.1rem', color: popupCard.cor }}>
+                {popupCard.titulo} ({popupCard.valor})
+              </h2>
+              <button
+                onClick={() => setPopupCard(null)}
+                aria-label="Fechar"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '1.2rem', lineHeight: 1, padding: '0 0.25rem' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {popupCard.lista.length === 0 && (
+              <p style={{ color: 'var(--text-muted)', marginTop: '1rem' }}>Nenhum colaborador nesta categoria.</p>
+            )}
+
+            {popupCard.lista.map(a => (
+              <div
+                key={a.funcionario.id}
+                style={{
+                  padding: '0.8rem 0.9rem', borderBottom: '1px solid var(--border-color)',
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                  gap: '0.75rem', flexWrap: 'wrap'
+                }}
+              >
+                <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                  <div style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '0.92rem' }}>{a.funcionario.nome}</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    {a.funcionario.funcao}
+                    {a.status === 'VENCIDO' && a.vencidos.length > 0 && (
+                      <span style={{ color: '#991b1b', fontWeight: 600 }}> — {a.vencidos.join(', ')}</span>
+                    )}
+                    {a.status === 'VENCENDO' && (
+                      <span style={{ color: '#9a3412', fontWeight: 600 }}> — vence em {a.diasRestantes} dia(s) ({formatarData(a.proximaData)})</span>
+                    )}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '0.4rem', flexShrink: 0 }}>
+                  <StatusBadge status={a.status} />
+                  <button
+                    className="btn btn-primary"
+                    style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}
+                    onClick={() => { setPopupCard(null); irParaAgendamento(a); }}
+                  >
+                    <CalendarPlus size={13} /> Agendar
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            <div style={{ marginTop: '1.25rem', textAlign: 'right' }}>
+              <button
+                className="btn"
+                style={{ background: '#e5e7eb', color: '#374151' }}
+                onClick={() => setPopupCard(null)}
+              >
+                Fechar
               </button>
             </div>
           </div>
