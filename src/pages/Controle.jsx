@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { differenceInDays, parseISO, addMonths } from 'date-fns';
 import { salvarDado } from '../lib/sync';
+import { getValidadeMesesExame } from '../utils/data';
 
 export default function Controle() {
   const [agendamentos, setAgendamentos] = useState([]);
@@ -45,14 +46,24 @@ export default function Controle() {
     const todos = popupExames.exames || [];
     const concluidos = todos.filter(e => marcados.includes(e));
     const completo = todos.length > 0 && concluidos.length === todos.length;
+    const hoje = new Date().toISOString().split('T')[0];
 
     const updated = agendamentos.map(ag => {
       if (ag.id !== popupExames.id) return ag;
+
+      // Grava a data de realização de cada exame concluído (mantém a anterior se já tiver)
+      const datasAnteriores = ag.examesConcluidosDatas || {};
+      const datas = {};
+      concluidos.forEach(e => {
+        datas[e] = datasAnteriores[e] || dataConclusao || hoje;
+      });
+
       return {
         ...ag,
         examesConcluidos: concluidos,
+        examesConcluidosDatas: datas,
         status: completo ? 'Finalizado' : (concluidos.length > 0 ? 'Em Andamento' : ag.status === 'Finalizado' ? 'Agendado' : ag.status),
-        dataRealizacao: completo ? (dataConclusao || new Date().toISOString().split('T')[0]) : ag.dataRealizacao
+        dataRealizacao: completo ? (dataConclusao || hoje) : ag.dataRealizacao
       };
     });
 
@@ -91,42 +102,36 @@ export default function Controle() {
     );
   };
 
-  // Funcao para checar validade dos exames (Exemplo basico baseado em admissional/periodico anterior)
+  // Validade por exame: laboratório 3 meses, toxicológico 12 meses, demais 12 meses
+  const JANELA_ALERTA_DIAS = 30;
   const getAlertasValidade = (agendamento) => {
-    if (agendamento.status !== 'Finalizado') return null;
-    if (!agendamento.dataRealizacao) return null;
+    const concluidos = agendamento.examesConcluidos || [];
+    if (concluidos.length === 0) return null;
 
-    const dataExame = parseISO(agendamento.dataRealizacao);
-    
-    // Toxicologico vale 30 meses, os outros 12 meses (via de regra)
-    const validadeToxicologico = addMonths(dataExame, 30);
-    const validadeGeral = addMonths(dataExame, 12);
-    
-    const diasParaVencerGeral = differenceInDays(validadeGeral, new Date());
-    const diasParaVencerTox = differenceInDays(validadeToxicologico, new Date());
+    const hoje = new Date();
+    const datas = agendamento.examesConcluidosDatas || {};
+    const alertas = [];
 
-    let alertas = [];
-    if (diasParaVencerGeral <= 30 && diasParaVencerGeral >= 0) {
-      alertas.push(`Exames gerais vencem em ${diasParaVencerGeral} dias.`);
-    } else if (diasParaVencerGeral < 0) {
-      alertas.push(`Exames gerais VENCIDOS!`);
-    }
+    concluidos.forEach(exame => {
+      const dataStr = datas[exame] || agendamento.dataRealizacao;
+      if (!dataStr) return;
+      const vencimento = addMonths(parseISO(dataStr), getValidadeMesesExame(exame));
+      const dias = differenceInDays(vencimento, hoje);
 
-    if (agendamento.exames.includes("Toxicológico")) {
-      if (diasParaVencerTox <= 30 && diasParaVencerTox >= 0) {
-        alertas.push(`Toxicológico vence em ${diasParaVencerTox} dias.`);
-      } else if (diasParaVencerTox < 0) {
-        alertas.push(`Toxicológico VENCIDO!`);
+      if (dias < 0) {
+        alertas.push({ texto: `${exame} VENCIDO!`, cor: 'var(--danger-color)' });
+      } else if (dias <= JANELA_ALERTA_DIAS) {
+        alertas.push({ texto: `${exame} vence em ${dias} dia(s).`, cor: '#9a3412' });
       }
-    }
+    });
 
     if (alertas.length === 0) return <span style={{color: 'var(--secondary-color)', fontSize: '0.8rem'}}>Tudo OK</span>;
 
     return (
       <div style={{display: 'flex', flexDirection: 'column', gap: '0.25rem'}}>
         {alertas.map((al, idx) => (
-          <span key={idx} style={{color: 'var(--danger-color)', fontSize: '0.8rem', fontWeight: 'bold'}}>
-            ⚠️ {al}
+          <span key={idx} style={{color: al.cor, fontSize: '0.8rem', fontWeight: 'bold'}}>
+            ⚠️ {al.texto}
           </span>
         ))}
       </div>

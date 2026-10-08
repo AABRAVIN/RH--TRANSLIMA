@@ -1,12 +1,8 @@
 import { parseISO, addMonths, differenceInDays } from 'date-fns';
-import { getExamesNecessarios } from './data';
+import { getExamesNecessarios, getValidadeMesesExame } from './data';
 import { salvarDado } from '../lib/sync';
 
 export const JANELA_ALERTA_DIAS = 30;
-
-const getValidadeMeses = (exame) => {
-  return exame.toLowerCase().includes('toxicol') ? 30 : 12;
-};
 
 const isMotorista = (funcao) => (funcao || '').toUpperCase().includes('MOTORISTA');
 
@@ -15,6 +11,23 @@ const pertenceAoFuncionario = (agendamento, funcionario) => {
     return String(agendamento.funcionarioId) === String(funcionario.id);
   }
   return agendamento.nome === funcionario.nome;
+};
+
+/* Data em que o exame foi realizado (por exame, respeitando conclusões parciais) */
+const getDataRealizacaoExame = (registros, exame) => {
+  for (const a of registros) {
+    if (!(a.exames || []).includes(exame)) continue;
+    if ((a.examesConcluidos || []).includes(exame) && a.examesConcluidosDatas?.[exame]) {
+      return a.examesConcluidosDatas[exame];
+    }
+    if (a.status === 'Finalizado' && a.dataRealizacao) {
+      return a.dataRealizacao;
+    }
+    if ((a.examesConcluidos || []).includes(exame)) {
+      return a.dataRealizacao || null;
+    }
+  }
+  return null;
 };
 
 export const getAlertasExames = () => {
@@ -42,32 +55,41 @@ export const getAlertasExames = () => {
     let proximaData = null;
     let diasRestantes = null;
     let vencidos = [];
+    let vencendoAgora = [];
+    let naoRealizados = [];
 
     if (!ultimo) {
       status = emAberto ? 'EM_ABERTO' : 'SEM_REGISTRO';
     } else {
-      const base = parseISO(ultimo.dataRealizacao);
+      const registros = finalizados;
       let menorVencimento = null;
 
       examesPeriodicos.forEach(exame => {
-        const vencimento = addMonths(base, getValidadeMeses(exame));
+        const dataRealizacao = getDataRealizacaoExame(registros, exame);
+        if (!dataRealizacao) {
+          naoRealizados.push(exame);
+          return;
+        }
+        const vencimento = addMonths(parseISO(dataRealizacao), getValidadeMesesExame(exame));
         if (!menorVencimento || vencimento < menorVencimento) {
           menorVencimento = vencimento;
         }
         const dias = differenceInDays(vencimento, hoje);
         if (dias < 0) {
           vencidos.push(exame);
+        } else if (dias <= JANELA_ALERTA_DIAS) {
+          vencendoAgora.push({ exame, dias });
         }
       });
 
       proximaData = menorVencimento;
-      diasRestantes = differenceInDays(menorVencimento, hoje);
+      diasRestantes = menorVencimento ? differenceInDays(menorVencimento, hoje) : null;
 
-      if (diasRestantes < 0) {
+      if (vencidos.length > 0) {
         status = 'VENCIDO';
-      } else if (diasRestantes <= JANELA_ALERTA_DIAS) {
+      } else if (vencendoAgora.length > 0) {
         status = 'VENCENDO';
-      } else if (emAberto) {
+      } else if (emAberto || naoRealizados.length > 0) {
         status = 'EM_ABERTO';
       } else {
         status = 'OK';
@@ -82,6 +104,8 @@ export const getAlertasExames = () => {
       diasRestantes,
       status,
       vencidos,
+      vencendoAgora,
+      naoRealizados,
       emAberto: !!emAberto,
       motorista: isMotorista(f.funcao)
     });
@@ -101,11 +125,16 @@ export const montarAvisoMotorista = (alerta) => {
   if (alerta.status === 'SEM_REGISTRO') {
     situacao = 'não temos registro do seu exame periódico realizado';
   } else if (alerta.status === 'VENCIDO') {
-    situacao = `seu exame periódico está *VENCIDO* desde ${formatarData(alerta.proximaData)}`;
+    const lista = (alerta.vencidos || []).join(', ');
+    situacao = `seu exame periódico está *VENCIDO* desde ${formatarData(alerta.proximaData)}` +
+      (lista ? ` (exames: ${lista})` : '');
   } else if (alerta.status === 'VENCENDO') {
-    situacao = `seu exame periódico vence em *${alerta.diasRestantes} dia(s)* (${formatarData(alerta.proximaData)})`;
+    const lista = (alerta.vencendoAgora || []).map(v => `${v.exame} (vence em ${v.dias} dia(s))`).join('; ');
+    situacao = `seu exame periódico vence em *${alerta.diasRestantes} dia(s)* (${formatarData(alerta.proximaData)})` +
+      (lista ? ` — ${lista}` : '');
   } else {
-    situacao = 'é necessário agendar seu exame periódico';
+    const lista = (alerta.naoRealizados || []).join(', ');
+    situacao = 'é necessário agendar seu exame periódico' + (lista ? ` (falta: ${lista})` : '');
   }
 
   return `*AVISO DE EXAME MÉDICO - RH*

@@ -46,6 +46,30 @@ export const TIPOS_LOCAL = [
 export const getTipoLocal = (id) =>
   TIPOS_LOCAL.find(t => t.id === id) || TIPOS_LOCAL[0];
 
+/* Validade de cada exame para uso (meses):
+   - Laboratório (sangue, urina etc.): 3 meses
+   - Toxicológico: 12 meses (1 ano)
+   - Demais (médico, clínica, audiometria...): 12 meses */
+const EXAMES_LABORATORIO = [
+  'hemograma', 'glicose', 'glicemia', 'urina', 'fezes', 'copro', 'colesterol',
+  'triglic', 'ureia', 'creatini', 'tgo', 'tgp', 'ferritina', 'hemoglobina',
+  'hematocrito', 'plaqueta', 'ferro', 'vitamina', 'albumina', 'bilirrubina',
+  'urato', 'ácido úrico', 'acido urico', 'protein', 'soro', 'eletroforese'
+];
+
+export const getValidadeMesesExame = (exame) => {
+  const e = (exame || '').toLowerCase();
+  if (e.includes('toxicol')) return 12;
+  if (EXAMES_LABORATORIO.some(p => e.includes(p))) return 3;
+  return 12;
+};
+
+export const isExameLaboratorio = (exame) => {
+  const e = (exame || '').toLowerCase();
+  if (e.includes('toxicol')) return false;
+  return EXAMES_LABORATORIO.some(p => e.includes(p));
+};
+
 export const CHECKLIST_DOCUMENTOS = [
   "CPF",
   "Foto 3X4",

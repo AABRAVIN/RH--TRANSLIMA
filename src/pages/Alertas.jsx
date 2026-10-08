@@ -205,6 +205,16 @@ export default function Alertas() {
                     {a.vencidos.join(', ')}
                   </div>
                 )}
+                {a.status === 'VENCENDO' && a.vencendoAgora?.length > 0 && (
+                  <div style={{ fontSize: '0.75rem', color: '#9a3412', marginTop: '0.35rem', fontWeight: 600 }}>
+                    {a.vencendoAgora.map(v => `${v.exame} (${v.dias}d)`).join(', ')}
+                  </div>
+                )}
+                {a.status === 'EM_ABERTO' && a.naoRealizados?.length > 0 && (
+                  <div style={{ fontSize: '0.75rem', color: '#1e40af', marginTop: '0.35rem', fontWeight: 600 }}>
+                    falta: {a.naoRealizados.join(', ')}
+                  </div>
+                )}
               </td>
               <td>{formatarData(a.ultimoExame)}</td>
               <td>
