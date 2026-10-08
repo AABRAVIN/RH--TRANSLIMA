@@ -194,13 +194,22 @@ export const getContatoStyle = (status) => {
   return styles[status] || { bg: '#f3f4f6', color: '#374151' };
 };
 
-export const montarPedidoDisponibilidade = (alerta) => {
+export const TIPOS_EXAME_MENSAGEM = [
+  'Periódico',
+  'Admissional',
+  'Retorno ao trabalho',
+  'Mudança de função',
+  'Demissional'
+];
+
+export const montarPedidoDisponibilidade = (alerta, tipoExame = 'Periódico') => {
   const nome = alerta.funcionario.nome;
+  const tipo = (tipoExame || 'Periódico').toLowerCase();
   return `*PEDIDO DE DISPONIBILIDADE - RH*
 
 Olá, ${nome}! Tudo bem?
 
-Aqui é do Departamento Pessoal. Você está com o exame médico periódico pendente.
+Aqui é do Departamento Pessoal. Você está com o exame médico ${tipo} pendente.
 
 Qual dia estará disponível aqui na empresa para realizá-lo?
 

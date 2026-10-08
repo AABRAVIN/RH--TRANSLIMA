@@ -11,7 +11,8 @@ import {
   getContatos,
   setContatoStatus,
   getContatoLabel,
-  getContatoStyle
+  getContatoStyle,
+  TIPOS_EXAME_MENSAGEM
 } from '../utils/alertas';
 
 function StatusBadge({ status }) {
@@ -56,6 +57,8 @@ export default function Alertas() {
   const [, setAtualizar] = useState(0);
   const [copiado, setCopiado] = useState(null);
   const [contatos, setContatos] = useState({});
+  const [popupPedido, setPopupPedido] = useState(null);
+  const [tipoExame, setTipoExame] = useState('Periódico');
 
   useEffect(() => {
     setContatos(getContatos());
@@ -99,9 +102,19 @@ export default function Alertas() {
     setTimeout(() => setCopiado(null), 2500);
   };
 
-  const copiarPedido = (alerta) => {
-    copiarTexto(alerta.funcionario.id, montarPedidoDisponibilidade(alerta));
-    mudarContato(alerta, 'enviado');
+  const abrirPopupPedido = (alerta) => {
+    setTipoExame('Periódico');
+    setPopupPedido(alerta);
+  };
+
+  const confirmarPopupPedido = () => {
+    if (!popupPedido) return;
+    copiarTexto(
+      popupPedido.funcionario.id,
+      montarPedidoDisponibilidade(popupPedido, tipoExame)
+    );
+    mudarContato(popupPedido, 'enviado');
+    setPopupPedido(null);
   };
 
   const copiarAviso = (alerta) => {
@@ -135,7 +148,7 @@ export default function Alertas() {
             className="btn btn-success"
             style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}
             title="Copiar mensagem perguntando o dia disponível"
-            onClick={() => copiarPedido(a)}
+            onClick={() => abrirPopupPedido(a)}
           >
             {copiado === a.funcionario.id ? <><CheckCircle2 size={13} /> Copiado!</> : <><Copy size={13} /> Copiar msg</>}
           </button>
@@ -349,6 +362,69 @@ export default function Alertas() {
             <p style={{ color: 'var(--text-muted)' }}>Nenhum motorista com exame pendente. Tudo em dia!</p>
           )}
           {motoristasPendentes.map(cartaoMotorista)}
+        </div>
+      )}
+
+      {popupPedido && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zIndex: 200, padding: '1rem'
+          }}
+          onClick={() => setPopupPedido(null)}
+        >
+          <div
+            className="card"
+            style={{ width: '100%', maxWidth: '420px', margin: 0, maxHeight: '90vh', overflowY: 'auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 style={{ marginBottom: '0.35rem', fontSize: '1.1rem' }}>
+              <MessageCircle size={19} style={{ color: 'var(--primary)' }} />
+              Qual exame será realizado?
+            </h2>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
+              Colaborador: <strong style={{ color: 'var(--text-dark)' }}>{popupPedido.funcionario.nome}</strong>
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1.5rem' }}>
+              {TIPOS_EXAME_MENSAGEM.map(tipo => (
+                <label
+                  key={tipo}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '0.6rem',
+                    padding: '0.7rem 0.9rem', borderRadius: '10px', cursor: 'pointer',
+                    border: '2px solid ' + (tipoExame === tipo ? 'var(--primary)' : 'var(--border-color)'),
+                    background: tipoExame === tipo ? 'rgba(0,0,0,0.03)' : 'transparent',
+                    fontWeight: tipoExame === tipo ? 700 : 500,
+                    fontSize: '0.92rem'
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="tipoExame"
+                    value={tipo}
+                    checked={tipoExame === tipo}
+                    onChange={() => setTipoExame(tipo)}
+                  />
+                  {tipo}
+                </label>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <button
+                className="btn"
+                style={{ background: '#e5e7eb', color: '#374151' }}
+                onClick={() => setPopupPedido(null)}
+              >
+                Cancelar
+              </button>
+              <button className="btn btn-success" onClick={confirmarPopupPedido}>
+                <Copy size={15} /> Copiar mensagem
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
