@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, Bell } from 'lucide-react';
-import { FUNCOES, TIPOS_EXAME, getExamesNecessarios, getTipoLocal } from '../utils/data';
+import { addMonths, parseISO } from 'date-fns';
+import { FUNCOES, TIPOS_EXAME, getExamesNecessarios, getTipoLocal, getValidadeMesesExame } from '../utils/data';
 import { getAlertasPendentes } from '../utils/alertas';
 import { salvarDado } from '../lib/sync';
 
@@ -70,11 +71,45 @@ export default function Agendamento() {
   });
 
   const [examesSelecionados, setExamesSelecionados] = useState([]);
+  const [examesJaFeitos, setExamesJaFeitos] = useState({}); // exame -> { vencimento }
 
-  // Ao mudar função ou tipo, marca todos os exames por padrão
+  // Exames já concluídos (e ainda dentro da validade) para esse funcionário + tipo
+  const getExamesJaFeitos = (funcionarioId, tipo) => {
+    const resultado = {};
+    if (!funcionarioId || !tipo) return resultado;
+    const tipoNome = TIPOS_EXAME.find(t => t.id === tipo)?.label || '';
+    const agendamentos = JSON.parse(localStorage.getItem('agendamentos_rh') || '[]');
+    const hoje = new Date();
+
+    agendamentos
+      .filter(a => String(a.funcionarioId) === String(funcionarioId) && a.tipoNome === tipoNome)
+      .forEach(a => {
+        const datas = a.examesConcluidosDatas || {};
+        const integrais = a.status === 'Finalizado' && (a.examesConcluidos || []).length === 0;
+        const concluidos = integrais ? (a.exames || []) : (a.examesConcluidos || []);
+        const dataBase = a.dataRealizacao || a.data;
+
+        concluidos.forEach(exame => {
+          const dataReal = datas[exame] || dataBase;
+          if (!dataReal) return;
+          const vencimento = addMonths(parseISO(dataReal), getValidadeMesesExame(exame));
+          if (vencimento <= hoje) return; // já vencido, precisa refazer
+          if (!resultado[exame] || vencimento > resultado[exame].vencimento) {
+            resultado[exame] = { vencimento, dataReal };
+          }
+        });
+      });
+
+    return resultado;
+  };
+
+  // Ao mudar funcionário, função ou tipo: calcula o que já está OK e marca só o que falta
   useEffect(() => {
-    setExamesSelecionados(getExamesNecessarios(formData.funcao, formData.tipo));
-  }, [formData.funcao, formData.tipo]);
+    const jaFeitos = getExamesJaFeitos(formData.funcionarioId, formData.tipo);
+    setExamesJaFeitos(jaFeitos);
+    const necessarios = getExamesNecessarios(formData.funcao, formData.tipo);
+    setExamesSelecionados(necessarios.filter(e => !jaFeitos[e]));
+  }, [formData.funcionarioId, formData.funcao, formData.tipo]);
 
   const alternarExame = (exame) => {
     setExamesSelecionados(prev =>
@@ -215,12 +250,29 @@ Localização Maps: ${medico.maps}
     );
 
     const existente = idxAberto >= 0 ? agendamentos[idxAberto] : null;
-    // Mantém os exames já marcados como feitos e o status, se houver conclusão parcial
-    const concluidosAnteriores = existente ? (existente.examesConcluidos || []).filter(e => exames.includes(e)) : [];
-    const datasConcluidos = existente
-      ? Object.fromEntries(Object.entries(existente.examesConcluidosDatas || {}).filter(([e]) => exames.includes(e)))
-      : {};
-    const statusFinal = concluidosAnteriores.length > 0
+    // Mantém os exames já concluídos (mesmo os de outro local, ainda válidos) para não perder o histórico
+    const concluidosPreservados = [];
+    const datasConcluidos = {};
+    if (existente) {
+      const integrais = existente.status === 'Finalizado' && (existente.examesConcluidos || []).length === 0;
+      const concluidosAntigos = integrais ? (existente.exames || []) : (existente.examesConcluidos || []);
+      concluidosAntigos.forEach(e => {
+        if (exames.includes(e) || examesJaFeitos[e]) {
+          concluidosPreservados.push(e);
+          const d = (existente.examesConcluidosDatas || {})[e] || existente.dataRealizacao || examesJaFeitos[e]?.dataReal;
+          if (d) datasConcluidos[e] = d;
+        }
+      });
+    }
+    // Exames já feitos fora deste registro também entram como concluídos
+    Object.keys(examesJaFeitos).forEach(e => {
+      if (!concluidosPreservados.includes(e) && exames.includes(e)) {
+        concluidosPreservados.push(e);
+        datasConcluidos[e] = examesJaFeitos[e].dataReal;
+      }
+    });
+
+    const statusFinal = concluidosPreservados.length > 0
       ? 'Em Andamento'
       : (agendamentoData.data && medico ? 'Agendado' : 'Pendente');
 
@@ -229,8 +281,9 @@ Localização Maps: ${medico.maps}
       nome: formData.nome,
       funcao: formData.funcao,
       tipoNome,
-      exames,
-      examesConcluidos: concluidosAnteriores,
+      // Lista completa: o que será agendado + o que já foi concluído (aparece tudo no Controle)
+      exames: [...new Set([...exames, ...concluidosPreservados])],
+      examesConcluidos: concluidosPreservados,
       examesConcluidosDatas: datasConcluidos,
       medicoNome: medico ? medico.nome : '',
       medicoTipo: medico ? (medico.tipo || 'medico') : '',
@@ -413,29 +466,58 @@ Localização Maps: ${medico.maps}
           <div className="form-group">
             <label className="form-label">Exames Calculados <span style={{ fontWeight: 400, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>(desmarque os que NÃO serão feitos neste local)</span></label>
             <div className="exam-list">
-              {getExamesNecessarios(formData.funcao, formData.tipo).map((exame, idx) => (
-                <label
-                  key={idx}
-                  className="exam-item"
-                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', padding: '0.5rem 0.75rem' }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={examesSelecionados.includes(exame)}
-                    onChange={() => alternarExame(exame)}
-                  />
-                  {exame}
-                </label>
-              ))}
+              {getExamesNecessarios(formData.funcao, formData.tipo).map((exame, idx) => {
+                const jaFeito = examesJaFeitos[exame];
+                if (jaFeito) {
+                  return (
+                    <div
+                      key={idx}
+                      className="exam-item"
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: '0.5rem',
+                        padding: '0.5rem 0.75rem', background: '#ecfdf5',
+                        borderRadius: '8px', color: '#065f46', fontWeight: 600
+                      }}
+                    >
+                      ✅ {exame}
+                      <span style={{ fontWeight: 400, fontSize: '0.75rem', marginLeft: 'auto' }}>
+                        já realizado
+                      </span>
+                    </div>
+                  );
+                }
+                return (
+                  <label
+                    key={idx}
+                    className="exam-item"
+                    style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', padding: '0.5rem 0.75rem' }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={examesSelecionados.includes(exame)}
+                      onChange={() => alternarExame(exame)}
+                    />
+                    {exame}
+                  </label>
+                );
+              })}
               {getExamesNecessarios(formData.funcao, formData.tipo).length === 0 && (
                 <span style={{color: 'var(--text-secondary)'}}>Preencha função e tipo de exame.</span>
               )}
             </div>
-            {getExamesNecessarios(formData.funcao, formData.tipo).length > 0 && (
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>
-                {examesSelecionados.length} de {getExamesNecessarios(formData.funcao, formData.tipo).length} exame(s) na mensagem
-              </div>
-            )}
+            {(() => {
+              const total = getExamesNecessarios(formData.funcao, formData.tipo).length;
+              const feitos = Object.keys(examesJaFeitos).length;
+              if (total === 0) return null;
+              return (
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>
+                  {examesSelecionados.length} de {total} exame(s) na mensagem
+                  {feitos > 0 && (
+                    <span style={{ color: '#065f46', fontWeight: 600 }}> · ✅ {feitos} já realizado(s), não precisa repetir</span>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           <button className="btn btn-primary" onClick={gerarAgendamento} style={{width: '100%', marginTop: '1rem'}}>

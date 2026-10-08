@@ -44,6 +44,10 @@ export const getAlertasExames = () => {
     const doFuncionario = agendamentos.filter(a => pertenceAoFuncionario(a, f));
     const periodicos = doFuncionario.filter(a => a.tipoNome === 'Periódico');
 
+    // Registros ordenados do mais recente; inclui concluídos parciais (Em Andamento)
+    const registros = [...periodicos].sort((a, b) =>
+      ((b.dataRealizacao || b.data || '') < (a.dataRealizacao || a.data || '') ? -1 : 1)
+    );
     const finalizados = periodicos
       .filter(a => a.status === 'Finalizado' && a.dataRealizacao)
       .sort((a, b) => (a.dataRealizacao < b.dataRealizacao ? 1 : -1));
@@ -58,10 +62,9 @@ export const getAlertasExames = () => {
     let vencendoAgora = [];
     let naoRealizados = [];
 
-    if (!ultimo) {
+    if (!ultimo && registros.every(a => (a.examesConcluidos || []).length === 0)) {
       status = emAberto ? 'EM_ABERTO' : 'SEM_REGISTRO';
     } else {
-      const registros = finalizados;
       let menorVencimento = null;
 
       examesPeriodicos.forEach(exame => {
