@@ -6,7 +6,12 @@ import { BrowserRouter } from 'react-router-dom'
 import { AuthProvider } from './lib/AuthContext.jsx'
 import { registerSW } from 'virtual:pwa-register'
 
-registerSW({ immediate: true })
+// Registra o PWA em segundo plano para não atrasar a primeira tela
+if ('requestIdleCallback' in window) {
+  requestIdleCallback(() => registerSW({ immediate: true }));
+} else {
+  setTimeout(() => registerSW({ immediate: true }), 1500);
+}
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

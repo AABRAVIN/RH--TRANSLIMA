@@ -1,18 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Routes, Route, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Calendar, Users, FileText } from 'lucide-react';
-import Agendamento from './pages/Agendamento';
-import Medicos from './pages/Medicos';
-import Documentos from './pages/Documentos';
-import Controle from './pages/Controle';
-import Funcionarios from './pages/Funcionarios';
-import ConfigExames from './pages/ConfigExames';
-import Alertas from './pages/Alertas';
 import Login from './pages/Login';
 import { useAuth } from './lib/useAuth.js';
 import { getAlertasPendentes } from './utils/alertas.js';
 import { sincronizarNaEntrada, observarDados, observarStatusNuvem } from './lib/sync.js';
 import { UserCheck, Activity, Settings, LogOut, Bell, Menu, X } from 'lucide-react';
+
+// Carrega cada página sob demanda (deixa o início muito mais rápido)
+const Agendamento = lazy(() => import('./pages/Agendamento'));
+const Medicos = lazy(() => import('./pages/Medicos'));
+const Documentos = lazy(() => import('./pages/Documentos'));
+const Controle = lazy(() => import('./pages/Controle'));
+const Funcionarios = lazy(() => import('./pages/Funcionarios'));
+const ConfigExames = lazy(() => import('./pages/ConfigExames'));
+const Alertas = lazy(() => import('./pages/Alertas'));
 
 function App() {
   const navigate = useNavigate();
@@ -21,24 +23,15 @@ function App() {
   const [results, setResults] = useState([]);
   const [menuAberto, setMenuAberto] = useState(false);
   const [totalPendentes, setTotalPendentes] = useState(0);
-  const [sincronizado, setSincronizado] = useState(false);
   const [statusNuvem, setStatusNuvem] = useState('conectando');
   const [versaoDados, setVersaoDados] = useState(0);
   const location = useLocation();
 
-  // Ao logar: baixa os dados da nuvem (grátis - Firestore) e observa mudanças
+  // Ao logar: baixa os dados da nuvem em segundo plano (não trava a tela)
   useEffect(() => {
-    if (!usuario) {
-      setSincronizado(false);
-      return;
-    }
+    if (!usuario) return;
     let ativo = true;
     let pararObservacao = null;
-
-    // Rede de segurança: nunca ficar preso na tela "Sincronizando..."
-    const liberar = setTimeout(() => {
-      if (ativo) setSincronizado(true);
-    }, 10000);
 
     (async () => {
       try {
@@ -46,15 +39,17 @@ function App() {
       } catch (erro) {
         console.warn('Sincronização inicial falhou (app segue offline):', erro);
       }
-      clearTimeout(liberar);
       if (!ativo) return;
-      setSincronizado(true);
-      pararObservacao = observarDados(() => setVersaoDados(v => v + 1));
+      setVersaoDados(v => v + 1);
+      try {
+        pararObservacao = await observarDados(() => setVersaoDados(v => v + 1));
+      } catch (erro) {
+        console.warn('Falha ao observar a nuvem:', erro);
+      }
     })();
 
     return () => {
       ativo = false;
-      clearTimeout(liberar);
       if (pararObservacao) pararObservacao();
     };
   }, [usuario]);
@@ -130,14 +125,6 @@ function App() {
 
   if (!usuario) {
     return <Login />;
-  }
-
-  if (!sincronizado) {
-    return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-app)', color: 'var(--text-muted)', fontWeight: 500 }}>
-        Sincronizando dados...
-      </div>
-    );
   }
 
   return (
@@ -241,6 +228,12 @@ function App() {
           </div>
         </header>
 
+        {statusNuvem === 'conectando' && (
+          <div style={{ background: '#eff6ff', borderBottom: '1px solid #bfdbfe', color: '#1e40af', padding: '0.4rem 1rem', fontSize: '0.8rem', fontWeight: 600 }}>
+            Sincronizando dados com a nuvem...
+          </div>
+        )}
+
         {statusNuvem === 'erro' && (
           <div style={{ background: '#fef2f2', borderBottom: '1px solid #fecaca', color: '#991b1b', padding: '0.5rem 1rem', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <span>⚠ A nuvem não está sincronizando — os dados salvos aqui não aparecem no outro aparelho.</span>
@@ -254,15 +247,21 @@ function App() {
         )}
 
         <div className="page-wrapper fade-in" key={versaoDados}>
-          <Routes>
-          <Route path="/" element={<Agendamento />} />
-          <Route path="/funcionarios" element={<Funcionarios />} />
-          <Route path="/alertas" element={<Alertas />} />
-          <Route path="/controle" element={<Controle />} />
-          <Route path="/config-exames" element={<ConfigExames />} />
-          <Route path="/medicos" element={<Medicos />} />
-          <Route path="/documentos" element={<Documentos />} />
-        </Routes>
+          <Suspense fallback={
+            <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)', fontWeight: 500 }}>
+              Carregando...
+            </div>
+          }>
+            <Routes>
+              <Route path="/" element={<Agendamento />} />
+              <Route path="/funcionarios" element={<Funcionarios />} />
+              <Route path="/alertas" element={<Alertas />} />
+              <Route path="/controle" element={<Controle />} />
+              <Route path="/config-exames" element={<ConfigExames />} />
+              <Route path="/medicos" element={<Medicos />} />
+              <Route path="/documentos" element={<Documentos />} />
+            </Routes>
+          </Suspense>
         </div>
       </div>
     </div>

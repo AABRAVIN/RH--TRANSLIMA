@@ -1,5 +1,4 @@
-import { collection, doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
-import { db } from './firebase';
+import { getFirestoreApi } from './firebase';
 
 // Coleção no Firestore (plano Spark/gratuito) — um documento por chave de dados
 const COLECAO = 'dados_sistema';
@@ -52,6 +51,7 @@ export async function salvarDado(chave, valor) {
   const json = JSON.stringify(valor);
   localStorage.setItem(chave, json);
   try {
+    const { db, doc, setDoc } = await getFirestoreApi();
     await comTimeout(setDoc(doc(db, COLECAO, chave), {
       valor: json,
       atualizadoEm: new Date().toISOString()
@@ -74,6 +74,8 @@ export async function sincronizarNaEntrada() {
   let alterou = false;
   let sucessos = 0;
   let falhas = 0;
+
+  const { db, doc, getDoc, setDoc } = await getFirestoreApi();
 
   await Promise.all(CHAVES_DADOS.map(async (chave) => {
     try {
@@ -108,10 +110,11 @@ let pararObservacao = null;
  * atualiza o localStorage e chama `aoAtualizar`.
  * Retorna a função para parar de observar.
  */
-export function observarDados(aoAtualizar) {
+export async function observarDados(aoAtualizar) {
   if (pararObservacao) pararObservacao();
 
   let primeiroSnapshot = true;
+  let { db, collection, onSnapshot } = await getFirestoreApi();
 
   try {
     pararObservacao = onSnapshot(

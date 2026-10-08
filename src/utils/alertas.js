@@ -199,12 +199,29 @@ export const TIPOS_EXAME_MENSAGEM = [
   'Admissional',
   'Retorno ao trabalho',
   'Mudança de função',
-  'Demissional'
+  'Demissional',
+  'Exames laboratoriais'
 ];
 
 export const montarPedidoDisponibilidade = (alerta, tipoExame = 'Periódico') => {
   const nome = alerta.funcionario.nome;
   const tipo = (tipoExame || 'Periódico').toLowerCase();
+
+  if (tipoExame === 'Exames laboratoriais') {
+    const lista = (alerta.exames || []).map(e => `🔹 ${e}`).join('\n');
+    return `*SOLICITAÇÃO DE EXAMES - RH*
+
+Olá, ${nome}! Tudo bem?
+
+Aqui é do Departamento Pessoal. Solicitamos a realização dos seguintes exames:
+
+${lista || '🔹 Exames periódicos'}
+
+Qual dia estará disponível aqui na empresa para realizá-los?
+
+Favor entrar em contato com o RH para confirmar. Obrigado(a)!`;
+  }
+
   return `*PEDIDO DE DISPONIBILIDADE - RH*
 
 Olá, ${nome}! Tudo bem?
