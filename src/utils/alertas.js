@@ -114,10 +114,7 @@ Olá, ${nome}! Tudo bem?
 
 Aqui é do Departamento Pessoal. Informamos que ${situacao}.
 
-*Exames a realizar:*
-${alerta.exames.map(e => `🔹 ${e}`).join('\n')}
-
-Favor entrar em contato com o RH para agendar a realização dos exames o quanto antes.
+Favor entrar em contato com o RH para agendar a realização do exame o quanto antes.
 
 Obrigado(a)!`;
 };
@@ -203,11 +200,9 @@ export const montarPedidoDisponibilidade = (alerta) => {
 
 Olá, ${nome}! Tudo bem?
 
-Aqui é do Departamento Pessoal. Você precisa realizar seus exames médicos periódicos:
+Aqui é do Departamento Pessoal. Você está com o exame médico periódico pendente.
 
-${alerta.exames.map(e => `🔹 ${e}`).join('\n')}
+Qual dia estará disponível aqui na empresa para realizá-lo?
 
-Qual dia estará disponível aqui na empresa para realizá-los?
-
-Favor confirmar com o RH. Obrigado(a)!`;
+Favor entrar em contato com o RH para confirmar. Obrigado(a)!`;
 };
