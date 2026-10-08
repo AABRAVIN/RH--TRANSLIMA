@@ -59,6 +59,28 @@ function App() {
     };
   }, [usuario]);
 
+  // Sessão automática: desloga após 40 minutos sem uso
+  useEffect(() => {
+    if (!usuario) return;
+
+    const TEMPO_INATIVIDADE_MS = 40 * 60 * 1000;
+    let temporizador = null;
+
+    const reiniciar = () => {
+      if (temporizador) clearTimeout(temporizador);
+      temporizador = setTimeout(() => sair(), TEMPO_INATIVIDADE_MS);
+    };
+
+    const eventos = ['mousedown', 'keydown', 'touchstart', 'scroll'];
+    eventos.forEach(e => window.addEventListener(e, reiniciar, { passive: true }));
+    reiniciar();
+
+    return () => {
+      if (temporizador) clearTimeout(temporizador);
+      eventos.forEach(e => window.removeEventListener(e, reiniciar));
+    };
+  }, [usuario, sair]);
+
   // Mostra na tela se a nuvem está conectada ou falhando
   useEffect(() => {
     if (!usuario) return;
