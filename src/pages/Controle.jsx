@@ -4,6 +4,9 @@ import { salvarDado } from '../lib/sync';
 
 export default function Controle() {
   const [agendamentos, setAgendamentos] = useState([]);
+  const [popupExames, setPopupExames] = useState(null); // { id, marcados: [], data }
+  const [marcados, setMarcados] = useState([]);
+  const [dataConclusao, setDataConclusao] = useState('');
 
   useEffect(() => {
     const saved = localStorage.getItem('agendamentos_rh');
@@ -23,6 +26,44 @@ export default function Controle() {
     const updated = agendamentos.filter(a => a.id !== id);
     setAgendamentos(updated);
     salvarDado('agendamentos_rh', updated);
+  };
+
+  const abrirPopupExames = (a) => {
+    setPopupExames(a);
+    setMarcados(a.examesConcluidos || []);
+    setDataConclusao(a.dataRealizacao || new Date().toISOString().split('T')[0]);
+  };
+
+  const alternarExame = (exame) => {
+    setMarcados(prev =>
+      prev.includes(exame) ? prev.filter(e => e !== exame) : [...prev, exame]
+    );
+  };
+
+  const salvarConclusao = () => {
+    if (!popupExames) return;
+    const todos = popupExames.exames || [];
+    const concluidos = todos.filter(e => marcados.includes(e));
+    const completo = todos.length > 0 && concluidos.length === todos.length;
+
+    const updated = agendamentos.map(ag => {
+      if (ag.id !== popupExames.id) return ag;
+      return {
+        ...ag,
+        examesConcluidos: concluidos,
+        status: completo ? 'Finalizado' : (concluidos.length > 0 ? 'Em Andamento' : ag.status === 'Finalizado' ? 'Agendado' : ag.status),
+        dataRealizacao: completo ? (dataConclusao || new Date().toISOString().split('T')[0]) : ag.dataRealizacao
+      };
+    });
+
+    setAgendamentos(updated);
+    salvarDado('agendamentos_rh', updated);
+    setPopupExames(null);
+  };
+
+  const examesPendentesDe = (a) => {
+    const concluidos = a.examesConcluidos || [];
+    return (a.exames || []).filter(e => !concluidos.includes(e));
   };
 
   const getStatusBadge = (status) => {
@@ -93,6 +134,17 @@ export default function Controle() {
   };
 
   const checkPendencias = (agendamento) => {
+    const pendentes = examesPendentesDe(agendamento);
+    const concluidos = (agendamento.examesConcluidos || []).length;
+
+    if (agendamento.status === 'Finalizado') return "Concluído.";
+    if (concluidos > 0 && pendentes.length > 0) {
+      return (
+        <span>
+          ✅ {concluidos} feito(s) · ⏳ falta: <strong>{pendentes.join(', ')}</strong>
+        </span>
+      );
+    }
     if (agendamento.status === 'Pendente') return "Falta definir clínica e horário.";
     if (agendamento.status === 'Aguardando Clínica') return "Falta retorno da clínica para confirmação.";
     if (agendamento.status === 'Agendado') return "Falta colaborador realizar os exames.";
@@ -132,7 +184,15 @@ export default function Controle() {
                   </td>
                   <td style={{padding: '1rem'}}>{a.tipoNome}</td>
                   <td style={{padding: '1rem', fontSize: '0.8rem', color: 'var(--text-secondary)', maxWidth: '220px' }}>
-                    {(a.exames || []).join(', ') || '-'}
+                    {(a.exames || []).length === 0 && '-'}
+                    {(a.exames || []).map(exame => {
+                      const feito = (a.examesConcluidos || []).includes(exame);
+                      return (
+                        <div key={exame} style={{ color: feito ? '#065f46' : undefined, fontWeight: feito ? 600 : 400, lineHeight: 1.6 }}>
+                          {feito ? '✅' : '⏳'} {exame}
+                        </div>
+                      );
+                    })}
                   </td>
                   <td style={{padding: '1rem'}}>
                     {a.data ? `${a.data.split('-').reverse().join('/')} às ${a.hora}` : 'Não definido'}<br/>
@@ -162,14 +222,14 @@ export default function Controle() {
                   </td>
                   <td style={{padding: '1rem', whiteSpace: 'nowrap'}}>
                     {a.status !== 'Finalizado' && (
-                      <button className="btn btn-success" style={{padding: '0.25rem 0.5rem', fontSize: '0.8rem', marginBottom: '0.4rem'}} onClick={() => {
-                        const d = prompt("Qual a data de realização dos exames? (YYYY-MM-DD)", new Date().toISOString().split('T')[0]);
-                        if(d) {
-                          const updated = agendamentos.map(ag => ag.id === a.id ? { ...ag, status: 'Finalizado', dataRealizacao: d } : ag);
-                          setAgendamentos(updated);
-                          salvarDado('agendamentos_rh', updated);
-                        }
-                      }}>Concluir</button>
+                      <button className="btn btn-success" style={{padding: '0.25rem 0.5rem', fontSize: '0.8rem', marginBottom: '0.4rem'}} onClick={() => abrirPopupExames(a)}>
+                        {(a.examesConcluidos || []).length > 0 ? 'Continuar' : 'Concluir'}
+                      </button>
+                    )}
+                    {a.status === 'Finalizado' && (
+                      <button className="btn" style={{padding: '0.25rem 0.5rem', fontSize: '0.8rem', marginBottom: '0.4rem', background: '#e0e7ff', color: '#3730a3'}} onClick={() => abrirPopupExames(a)}>
+                        Revisar exames
+                      </button>
                     )}
                     <br/>
                     <button className="btn btn-danger" style={{padding: '0.25rem 0.5rem', fontSize: '0.8rem'}} onClick={() => handleExcluir(a.id)}>Excluir</button>
@@ -187,6 +247,84 @@ export default function Controle() {
           </table>
         </div>
       </div>
+
+      {popupExames && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zIndex: 200, padding: '1rem'
+          }}
+          onClick={() => setPopupExames(null)}
+        >
+          <div
+            className="card"
+            style={{ width: '100%', maxWidth: '440px', margin: 0, maxHeight: '90vh', overflowY: 'auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 style={{ marginBottom: '0.35rem', fontSize: '1.1rem' }}>
+              Quais exames já foram realizados?
+            </h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
+              Colaborador: <strong>{popupExames.nome}</strong> — {popupExames.tipoNome}
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1.25rem' }}>
+              {(popupExames.exames || []).map(exame => {
+                const marcado = marcados.includes(exame);
+                return (
+                  <label
+                    key={exame}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: '0.6rem',
+                      padding: '0.7rem 0.9rem', borderRadius: '10px', cursor: 'pointer',
+                      border: '2px solid ' + (marcado ? '#065f46' : 'var(--border-color)'),
+                      background: marcado ? '#ecfdf5' : 'transparent',
+                      fontWeight: marcado ? 700 : 500, fontSize: '0.95rem',
+                      color: marcado ? '#065f46' : 'var(--text-dark)'
+                    }}
+                  >
+                    <input type="checkbox" checked={marcado} onChange={() => alternarExame(exame)} />
+                    {marcado ? '✅' : '⏳'} {exame}
+                  </label>
+                );
+              })}
+            </div>
+
+            <label style={{ display: 'block', marginBottom: '1.25rem' }}>
+              <span style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.85rem', fontWeight: 600 }}>
+                Data de realização:
+              </span>
+              <input
+                type="date"
+                className="form-control"
+                value={dataConclusao}
+                onChange={(e) => setDataConclusao(e.target.value)}
+              />
+            </label>
+
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+              {marcados.length} de {(popupExames.exames || []).length} exames marcados como feitos.
+              {marcados.length === (popupExames.exames || []).length && marcados.length > 0
+                ? ' Todos marcados → será Finalizado.'
+                : ' Ficará "Em Andamento" até marcar todos.'}
+            </p>
+
+            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <button
+                className="btn"
+                style={{ background: '#e5e7eb', color: '#374151' }}
+                onClick={() => setPopupExames(null)}
+              >
+                Cancelar
+              </button>
+              <button className="btn btn-success" onClick={salvarConclusao}>
+                Salvar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

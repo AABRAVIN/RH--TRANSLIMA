@@ -214,17 +214,25 @@ Localização Maps: ${medico.maps}
       a.status !== 'Finalizado'
     );
 
+    const existente = idxAberto >= 0 ? agendamentos[idxAberto] : null;
+    // Mantém os exames já marcados como feitos e o status, se houver conclusão parcial
+    const concluidosAnteriores = existente ? (existente.examesConcluidos || []).filter(e => exames.includes(e)) : [];
+    const statusFinal = concluidosAnteriores.length > 0
+      ? 'Em Andamento'
+      : (agendamentoData.data && medico ? 'Agendado' : 'Pendente');
+
     const dados = {
       funcionarioId: formData.funcionarioId,
       nome: formData.nome,
       funcao: formData.funcao,
       tipoNome,
       exames,
+      examesConcluidos: concluidosAnteriores,
       medicoNome: medico ? medico.nome : '',
       medicoTipo: medico ? (medico.tipo || 'medico') : '',
       data: agendamentoData.data || formData.dataDesejada,
       hora: agendamentoData.hora,
-      status: agendamentoData.data && medico ? 'Agendado' : 'Pendente',
+      status: statusFinal,
       atualizadoEm: new Date().toISOString()
     };
 
