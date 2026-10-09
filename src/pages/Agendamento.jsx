@@ -242,11 +242,14 @@ Localização Maps: ${medico.maps}
     const exames = examesSelecionados;
     const medico = medicos.find(m => m.id.toString() === agendamentoData.medicoId);
 
-    // Se já existe agendamento em aberto do mesmo funcionário e tipo, atualiza em vez de duplicar
+    // Se já existe agendamento em aberto do mesmo funcionário, tipo E mesmo local, atualiza em vez de duplicar.
+    // Locais diferentes criam registros separados (serão agrupados no Controle).
+    const medicoIdAtual = agendamentoData.medicoId || '';
     const idxAberto = agendamentos.findIndex(a =>
       String(a.funcionarioId) === String(formData.funcionarioId) &&
       a.tipoNome === tipoNome &&
-      a.status !== 'Finalizado'
+      a.status !== 'Finalizado' &&
+      (medicoIdAtual === '' || String(a.medicoId || '') === String(medicoIdAtual) || a.medicoNome === (medico ? medico.nome : ''))
     );
 
     const existente = idxAberto >= 0 ? agendamentos[idxAberto] : null;
@@ -285,6 +288,7 @@ Localização Maps: ${medico.maps}
       exames: [...new Set([...exames, ...concluidosPreservados])],
       examesConcluidos: concluidosPreservados,
       examesConcluidosDatas: datasConcluidos,
+      medicoId: medico ? medico.id : '',
       medicoNome: medico ? medico.nome : '',
       medicoTipo: medico ? (medico.tipo || 'medico') : '',
       data: agendamentoData.data || formData.dataDesejada,
