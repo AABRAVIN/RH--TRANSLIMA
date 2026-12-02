@@ -1,13 +1,23 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Routes, Route, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { Calendar, Users, FileText } from 'lucide-react';
+import {
+  Calendar,
+  Users,
+  FileText,
+  UserCheck,
+  Activity,
+  Settings,
+  LogOut,
+  Bell,
+  Menu,
+  X,
+  Search
+} from 'lucide-react';
 import Login from './pages/Login';
 import { useAuth } from './lib/useAuth.js';
 import { getAlertasPendentes } from './utils/alertas.js';
 import { sincronizarNaEntrada, observarDados, observarStatusNuvem } from './lib/sync.js';
-import { UserCheck, Activity, Settings, LogOut, Bell, Menu, X } from 'lucide-react';
 
-// Carrega cada página sob demanda (deixa o início muito mais rápido)
 const Agendamento = lazy(() => import('./pages/Agendamento'));
 const Medicos = lazy(() => import('./pages/Medicos'));
 const Documentos = lazy(() => import('./pages/Documentos'));
@@ -27,7 +37,6 @@ function App() {
   const [versaoDados, setVersaoDados] = useState(0);
   const location = useLocation();
 
-  // Ao logar: baixa os dados da nuvem em segundo plano (não trava a tela)
   useEffect(() => {
     if (!usuario) return;
     let ativo = true;
@@ -54,7 +63,6 @@ function App() {
     };
   }, [usuario]);
 
-  // Sessão automática: desloga após 40 minutos sem uso
   useEffect(() => {
     if (!usuario) return;
 
@@ -76,7 +84,6 @@ function App() {
     };
   }, [usuario, sair]);
 
-  // Mostra na tela se a nuvem está conectada ou falhando
   useEffect(() => {
     if (!usuario) return;
     return observarStatusNuvem(setStatusNuvem);
@@ -93,19 +100,26 @@ function App() {
   }, [usuario, location, versaoDados]);
 
   useEffect(() => {
-    if (searchTerm.length > 1) {
+    if (searchTerm.trim().length > 1) {
       const savedFuncs = localStorage.getItem('funcionarios_rh');
       const funcs = savedFuncs ? JSON.parse(savedFuncs) : [];
-      
-      const filtered = funcs.filter(f => 
-        f.nome.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        f.cpf.includes(searchTerm)
+      const termo = searchTerm.toLowerCase();
+      const filtered = funcs.filter(f =>
+        (f.nome || '').toLowerCase().includes(termo) ||
+        (f.cpf || '').includes(searchTerm) ||
+        (f.funcao || '').toLowerCase().includes(termo)
       );
       setResults(filtered);
     } else {
       setResults([]);
     }
   }, [searchTerm]);
+
+  const goToAgenda = (funcionario) => {
+    setSearchTerm('');
+    setMenuAberto(false);
+    navigate('/', { state: { funcionarioId: funcionario.id } });
+  };
 
   const goToFuncionario = (funcionario) => {
     setSearchTerm('');
@@ -117,8 +131,8 @@ function App() {
 
   if (carregando) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-app)', color: 'var(--text-muted)', fontWeight: 500 }}>
-        Carregando...
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-app)', color: 'var(--text-muted)', fontWeight: 600 }}>
+        Carregando sistema...
       </div>
     );
   }
@@ -127,38 +141,43 @@ function App() {
     return <Login />;
   }
 
+  const cloudInfo = statusNuvem === 'ok'
+    ? { cor: '#10b981', texto: 'Nuvem sincronizada' }
+    : statusNuvem === 'erro'
+      ? { cor: '#ef4444', texto: 'Offline / erro nuvem' }
+      : { cor: '#3b82f6', texto: 'Sincronizando...' };
+
   return (
     <div className="app-container">
       {menuAberto && <div className="sidebar-overlay" onClick={fecharMenu} />}
-      <div className={`sidebar ${menuAberto ? 'sidebar-open' : ''}`}>
-        <div className="sidebar-title" style={{ padding: '1.5rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
-          <img src="/logo.png" alt="Translima" style={{ width: '100%', maxWidth: '180px', objectFit: 'contain', backgroundColor: 'white', padding: '15px', borderRadius: '12px' }} />
-          <span style={{ fontSize: '1.4rem', fontWeight: '800', color: '#ffffff', letterSpacing: '2px', textTransform: 'uppercase' }}>Recursos Humanos</span>
+      <aside className={`sidebar ${menuAberto ? 'sidebar-open' : ''}`}>
+        <div className="sidebar-brand">
+          <div className="sidebar-logo-wrap">
+            <img src="/logo.png" alt="Translima" />
+          </div>
+          <span className="sidebar-subtitle">Recursos Humanos</span>
         </div>
-        
-        <NavLink to="/funcionarios" className={({isActive}) => isActive ? "nav-link active" : "nav-link"} onClick={fecharMenu}>
-          <UserCheck size={20} />
-          Funcionários
+
+        <div className="sidebar-section-label">Rotina de Exames</div>
+
+        <NavLink to="/" end className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'} onClick={fecharMenu}>
+          <Calendar size={18} />
+          Agenda de Exames
         </NavLink>
 
-        <NavLink to="/" className={({isActive}) => isActive ? "nav-link active" : "nav-link"} onClick={fecharMenu}>
-          <Calendar size={20} />
-          Agendamentos
-        </NavLink>
-
-        <NavLink to="/alertas" className={({isActive}) => isActive ? "nav-link active" : "nav-link"} onClick={fecharMenu}>
-          <Bell size={20} />
-          Alertas de Exames
+        <NavLink to="/alertas" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'} onClick={fecharMenu}>
+          <Bell size={18} />
+          Alertas e Avisos
           {totalPendentes > 0 && (
             <span style={{
               marginLeft: 'auto',
               background: '#ef4444',
               color: '#fff',
-              fontSize: '0.72rem',
+              fontSize: '0.7rem',
               fontWeight: 700,
-              padding: '0.1rem 0.5rem',
+              padding: '0.1rem 0.45rem',
               borderRadius: '9999px',
-              minWidth: '22px',
+              minWidth: '20px',
               textAlign: 'center',
               lineHeight: '1.4'
             }}>
@@ -166,27 +185,34 @@ function App() {
             </span>
           )}
         </NavLink>
-        
-        <NavLink to="/controle" className={({isActive}) => isActive ? "nav-link active" : "nav-link"} onClick={fecharMenu}>
-          <Activity size={20} />
-          Controle de Exames
+
+        <NavLink to="/controle" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'} onClick={fecharMenu}>
+          <Activity size={18} />
+          Controle Geral
         </NavLink>
 
-        <NavLink to="/config-exames" className={({isActive}) => isActive ? "nav-link active" : "nav-link"} onClick={fecharMenu}>
-          <Settings size={20} />
+        <div className="sidebar-section-label">Cadastros e Regras</div>
+
+        <NavLink to="/funcionarios" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'} onClick={fecharMenu}>
+          <UserCheck size={18} />
+          Funcionários
+        </NavLink>
+
+        <NavLink to="/medicos" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'} onClick={fecharMenu}>
+          <Users size={18} />
+          Médicos, Clínicas e Labs
+        </NavLink>
+
+        <NavLink to="/config-exames" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'} onClick={fecharMenu}>
+          <Settings size={18} />
           Regras de Exames
         </NavLink>
-        
-        <NavLink to="/medicos" className={({isActive}) => isActive ? "nav-link active" : "nav-link"} onClick={fecharMenu}>
-          <Users size={20} />
-          Médicos / Clínicas / Labs
+
+        <NavLink to="/documentos" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'} onClick={fecharMenu}>
+          <FileText size={18} />
+          Documentos Admissão
         </NavLink>
-        
-        <NavLink to="/documentos" className={({isActive}) => isActive ? "nav-link active" : "nav-link"} onClick={fecharMenu}>
-          <FileText size={20} />
-          Documentos
-        </NavLink>
-      </div>
+      </aside>
 
       <div className="main-content">
         <header className="top-header">
@@ -195,51 +221,66 @@ function App() {
             onClick={() => setMenuAberto(v => !v)}
             aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
           >
-            {menuAberto ? <X size={22} /> : <Menu size={22} />}
+            {menuAberto ? <X size={20} /> : <Menu size={20} />}
           </button>
-          <div className="search-bar" style={{ position: 'relative' }}>
-             <input 
-                type="text" 
-                placeholder="Buscar funcionário por nome ou CPF..." 
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-             />
-             {results.length > 0 && (
-               <div style={{ position: 'absolute', top: '110%', left: 0, right: 0, background: 'white', borderRadius: '10px', boxShadow: '0 10px 25px rgba(0,0,0,0.1)', zIndex: 50, overflow: 'hidden', border: '1px solid var(--border-color)' }}>
-                 {results.map(r => (
-                   <div key={r.id} onClick={() => goToFuncionario(r)} style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-color)', cursor: 'pointer' }} className="search-result-item">
-                     <div style={{ fontWeight: 600, color: 'var(--text-dark)' }}>{r.nome}</div>
-                     <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>CPF: {r.cpf} - {r.funcao}</div>
-                   </div>
-                 ))}
-               </div>
-             )}
+
+          <div className="search-bar">
+            <Search size={16} className="search-bar-icon" />
+            <input
+              type="text"
+              placeholder="Buscar colaborador por nome, CPF ou função..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            {results.length > 0 && (
+              <div className="search-dropdown">
+                {results.map(r => (
+                  <div key={r.id} className="search-result-item" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                    <div onClick={() => goToAgenda(r)} style={{ flex: 1 }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-dark)' }}>{r.nome}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>CPF: {r.cpf} · {r.funcao}</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.35rem' }}>
+                      <button className="btn btn-xs btn-soft-primary" onClick={() => goToAgenda(r)}>Agenda</button>
+                      <button className="btn btn-xs btn-outline" onClick={() => goToFuncionario(r)}>Cadastro</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-          <div className="user-profile">
-            <div className="avatar">RH</div>
-            <div className="user-info">
-              <span className="name">Departamento Pessoal</span>
-              <span className="role">{usuario.email}</span>
+
+          <div className="header-actions">
+            <div className="cloud-pill" title={cloudInfo.texto}>
+              <span className="cloud-dot" style={{ background: cloudInfo.cor }} />
+              <span className="cloud-pill-text">{cloudInfo.texto}</span>
             </div>
-            <button onClick={sair} title="Sair" aria-label="Sair"
-              style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '10px', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--danger)', transition: 'all 0.2s ease' }}>
-              <LogOut size={18} />
-            </button>
+
+            <div className="user-profile">
+              <div className="avatar">RH</div>
+              <div className="user-info">
+                <span className="name">Depto. Pessoal</span>
+                <span className="role">{usuario.email}</span>
+              </div>
+              <button
+                onClick={sair}
+                title="Sair"
+                aria-label="Sair"
+                className="btn btn-outline btn-sm"
+                style={{ padding: '0.45rem', color: 'var(--danger)' }}
+              >
+                <LogOut size={16} />
+              </button>
+            </div>
           </div>
         </header>
 
-        {statusNuvem === 'conectando' && (
-          <div style={{ background: '#eff6ff', borderBottom: '1px solid #bfdbfe', color: '#1e40af', padding: '0.4rem 1rem', fontSize: '0.8rem', fontWeight: 600 }}>
-            Sincronizando dados com a nuvem...
-          </div>
-        )}
-
         {statusNuvem === 'erro' && (
-          <div style={{ background: '#fef2f2', borderBottom: '1px solid #fecaca', color: '#991b1b', padding: '0.5rem 1rem', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <span>⚠ A nuvem não está sincronizando — os dados salvos aqui não aparecem no outro aparelho.</span>
+          <div style={{ background: '#fef2f2', borderBottom: '1px solid #fecaca', color: '#991b1b', padding: '0.5rem 1.5rem', fontSize: '0.84rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <span>A nuvem não está sincronizando — os dados salvos aqui podem não aparecer em outro aparelho.</span>
             <button
               onClick={() => window.location.reload()}
-              style={{ background: '#991b1b', color: '#fff', border: 'none', borderRadius: '6px', padding: '0.25rem 0.75rem', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
+              className="btn btn-xs btn-danger"
             >
               Tentar de novo
             </button>

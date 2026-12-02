@@ -1,17 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Copy, FileText, Search, Trash2 } from 'lucide-react';
 import { CHECKLIST_DOCUMENTOS } from '../utils/data';
 import { salvarDado } from '../lib/sync';
+import Toast from '../components/Toast';
 
 export default function Documentos() {
   const [funcionarios, setFuncionarios] = useState([]);
   const [historico, setHistorico] = useState([]);
   const [funcionarioId, setFuncionarioId] = useState('');
-  
+  const [buscaHist, setBuscaHist] = useState('');
+  const [toast, setToast] = useState(null);
+
   const [checked, setChecked] = useState(
     CHECKLIST_DOCUMENTOS.reduce((acc, item) => ({ ...acc, [item]: false }), {})
   );
 
-  // Load Data
   useEffect(() => {
     const savedFuncs = localStorage.getItem('funcionarios_rh');
     if (savedFuncs) setFuncionarios(JSON.parse(savedFuncs));
@@ -20,18 +23,15 @@ export default function Documentos() {
     if (savedDocs) setHistorico(JSON.parse(savedDocs));
   }, []);
 
-  // When changing employee
   const handleFuncionarioChange = (e) => {
     const id = e.target.value;
     setFuncionarioId(id);
 
     if (id) {
-      // Check if this employee already has history
-      const existe = historico.find(h => h.funcionarioId === id);
+      const existe = historico.find(h => String(h.funcionarioId) === String(id));
       if (existe) {
         setChecked(existe.checkedState);
       } else {
-        // Reset checklist
         setChecked(CHECKLIST_DOCUMENTOS.reduce((acc, item) => ({ ...acc, [item]: false }), {}));
       }
     } else {
@@ -41,7 +41,7 @@ export default function Documentos() {
 
   const toggleCheck = (item) => {
     if (!funcionarioId) {
-      alert("Selecione um funcionário primeiro!");
+      setToast({ texto: 'Selecione um funcionário primeiro!', tipo: 'erro' });
       return;
     }
     setChecked(prev => ({ ...prev, [item]: !prev[item] }));
@@ -49,7 +49,7 @@ export default function Documentos() {
 
   const salvarECopiar = () => {
     if (!funcionarioId) {
-      alert("Selecione um funcionário!");
+      setToast({ texto: 'Selecione um funcionário!', tipo: 'erro' });
       return;
     }
 
@@ -57,10 +57,9 @@ export default function Documentos() {
     if (!func) return;
 
     const pendingItems = CHECKLIST_DOCUMENTOS.filter(item => !checked[item]);
-    
-    // Save to History
+
     const novoRegistro = {
-      funcionarioId: funcionarioId,
+      funcionarioId,
       nome: func.nome,
       funcao: func.funcao,
       pendentes: pendingItems.length,
@@ -69,58 +68,78 @@ export default function Documentos() {
       dataEnvio: new Date().toISOString()
     };
 
-    const historicoAtualizado = historico.filter(h => h.funcionarioId !== funcionarioId);
+    const historicoAtualizado = historico.filter(h => String(h.funcionarioId) !== String(funcionarioId));
     historicoAtualizado.push(novoRegistro);
     setHistorico(historicoAtualizado);
     salvarDado('documentos_rh', historicoAtualizado);
 
-    // Copy Message
     if (pendingItems.length === 0) {
-      alert('Registro salvo! Todos os documentos já foram recebidos.');
+      setToast({ texto: 'Registro salvo! Todos os documentos foram recebidos.', tipo: 'ok' });
       return;
     }
 
     const list = pendingItems.map(item => `🔹 ${item}`).join('\n');
     const msg = `*Documentos Pendentes para Admissão*\nColaborador: ${func.nome}\n\n${list}\n\nFavor providenciar os documentos acima o mais breve possível.`;
-    navigator.clipboard.writeText(msg);
-    alert('Lista de pendências copiada e histórico salvo com sucesso!');
+    navigator.clipboard?.writeText(msg);
+    setToast({ texto: 'Lista de pendências copiada e histórico salvo!', tipo: 'ok' });
   };
 
   const carregarRegistro = (id) => {
     setFuncionarioId(id.toString());
-    const existe = historico.find(h => h.funcionarioId === id.toString());
-    if (existe) {
-      setChecked(existe.checkedState);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const existe = historico.find(h => h.funcionarioId.toString() === id.toString());
+    if (existe) setChecked(existe.checkedState);
+    const main = document.querySelector('.main-content');
+    if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const deletarHistorico = (id) => {
-    if (window.confirm("Deseja realmente remover este registro do histórico?")) {
+    if (window.confirm('Deseja realmente remover este registro do histórico?')) {
       const historicoAtualizado = historico.filter(h => h.funcionarioId !== id);
       setHistorico(historicoAtualizado);
       salvarDado('documentos_rh', historicoAtualizado);
-      
-      // Se estava com esse funcionario selecionado, limpa
+
       if (funcionarioId === id) {
         setFuncionarioId('');
         setChecked(CHECKLIST_DOCUMENTOS.reduce((acc, item) => ({ ...acc, [item]: false }), {}));
       }
+      setToast({ texto: 'Registro removido.', tipo: 'info' });
     }
   };
+
+  const recebidosCount = CHECKLIST_DOCUMENTOS.filter(i => checked[i]).length;
+
+  const historicoOrdenado = useMemo(() => {
+    const q = buscaHist.trim().toLowerCase();
+    return [...historico]
+      .filter(h => !q || (h.nome || '').toLowerCase().includes(q) || (h.funcao || '').toLowerCase().includes(q))
+      .sort((a, b) => new Date(b.dataEnvio) - new Date(a.dataEnvio));
+  }, [historico, buscaHist]);
 
   return (
     <div>
       <div className="page-header">
-        <h1 className="page-title">Documentos - Checklist</h1>
+        <div>
+          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <FileText size={26} style={{ color: 'var(--primary)' }} />
+            Documentos de Admissão
+          </h1>
+          <p className="page-subtitle">
+            Marque os documentos entregues e gere a mensagem do que ainda falta para o colaborador.
+          </p>
+        </div>
       </div>
 
       <div className="grid-2">
         <div className="card">
-          <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.5rem'}}>
-            <h2 style={{color: 'var(--primary-color)', margin: 0}}>Checklist de Admissão</h2>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+            <h2 style={{ marginBottom: 0 }}>Checklist de Documentos</h2>
+            {funcionarioId && (
+              <span className="badge" style={{ background: '#eff6ff', color: '#1d4ed8' }}>
+                {recebidosCount} / {CHECKLIST_DOCUMENTOS.length} recebidos
+              </span>
+            )}
           </div>
-          
+
           <div className="form-group">
             <label className="form-label">Selecionar Funcionário</label>
             <select className="form-control" value={funcionarioId} onChange={handleFuncionarioChange}>
@@ -129,9 +148,14 @@ export default function Documentos() {
             </select>
           </div>
 
-          <div style={{border: '1px solid var(--border-color)', borderRadius: '0.5rem', overflow: 'hidden'}}>
+          <div style={{ border: '1px solid var(--border-color)', borderRadius: '12px', overflow: 'hidden' }}>
             {CHECKLIST_DOCUMENTOS.map((item, idx) => (
-              <div key={idx} className="checklist-item" onClick={() => toggleCheck(item)} style={{cursor: 'pointer', opacity: funcionarioId ? 1 : 0.5}}>
+              <div
+                key={idx}
+                className="checklist-item"
+                onClick={() => toggleCheck(item)}
+                style={{ cursor: 'pointer', opacity: funcionarioId ? 1 : 0.55 }}
+              >
                 <input type="checkbox" checked={checked[item]} readOnly />
                 <span style={{ textDecoration: checked[item] ? 'line-through' : 'none', color: checked[item] ? 'var(--text-muted)' : 'inherit' }}>
                   {item}
@@ -139,46 +163,58 @@ export default function Documentos() {
               </div>
             ))}
           </div>
-          
-          <div style={{marginTop: '1.5rem'}}>
-            <button className="btn btn-primary" style={{width: '100%'}} onClick={salvarECopiar} disabled={!funcionarioId}>
-              Salvar Histórico e Copiar Pendências
+
+          <div style={{ marginTop: '1.15rem' }}>
+            <button className="btn btn-primary" style={{ width: '100%' }} onClick={salvarECopiar} disabled={!funcionarioId}>
+              <Copy size={15} /> Salvar Histórico e Copiar Pendências
             </button>
-            <div style={{marginTop: '1rem', color: 'var(--text-secondary)', fontSize: '0.85rem', textAlign: 'center'}}>
-              Dica: Marque os itens que você já recebeu. Clique no botão para salvar o acompanhamento e copiar a mensagem do que falta.
-            </div>
           </div>
         </div>
 
         <div className="card">
-          <h2 style={{marginBottom: '1.5rem', color: 'var(--primary-color)'}}>Histórico de Envios</h2>
-          
-          <div style={{maxHeight: '600px', overflowY: 'auto'}}>
-            {historico.length === 0 ? (
-              <p style={{color: 'var(--text-secondary)'}}>Nenhum checklist enviado ainda.</p>
+          <h2 style={{ marginBottom: '0.85rem' }}>Histórico de Envios ({historicoOrdenado.length})</h2>
+
+          <div style={{ position: 'relative', marginBottom: '1rem' }}>
+            <Search size={14} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+            <input
+              type="text"
+              className="form-control"
+              style={{ paddingLeft: '2rem', paddingTop: '0.45rem', paddingBottom: '0.45rem' }}
+              placeholder="Buscar no histórico..."
+              value={buscaHist}
+              onChange={(e) => setBuscaHist(e.target.value)}
+            />
+          </div>
+
+          <div style={{ maxHeight: '600px', overflowY: 'auto' }}>
+            {historicoOrdenado.length === 0 ? (
+              <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '1.5rem 0' }}>
+                Nenhum checklist enviado ainda.
+              </p>
             ) : (
-              historico.sort((a,b) => new Date(b.dataEnvio) - new Date(a.dataEnvio)).map(h => (
+              historicoOrdenado.map(h => (
                 <div key={h.funcionarioId} className="doctor-card">
-                  <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem'}}>
-                    <div style={{flex: '1 1 220px', minWidth: 0}}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
+                    <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                       <div className="doctor-name">{h.nome}</div>
                       <div className="doctor-details"><strong>Função:</strong> {h.funcao}</div>
                       <div className="doctor-details">
-                        <strong>Status:</strong> {h.pendentes === 0 ? 
-                          <span style={{color: 'var(--success)', fontWeight: 'bold'}}>Tudo Recebido ✓</span> : 
-                          <span style={{color: 'var(--danger)', fontWeight: 'bold'}}>{h.pendentes} documento(s) pendente(s)</span>
-                        }
+                        {h.pendentes === 0 ? (
+                          <span className="badge" style={{ background: '#ecfdf5', color: '#047857' }}>Tudo Recebido ✓</span>
+                        ) : (
+                          <span className="badge" style={{ background: '#fef2f2', color: '#b91c1c' }}>{h.pendentes} pendente(s)</span>
+                        )}
                       </div>
-                      <div className="doctor-details" style={{fontSize: '0.8rem', marginTop: '0.5rem'}}>
-                        Última att: {new Date(h.dataEnvio).toLocaleString('pt-BR')}
+                      <div className="doctor-details" style={{ fontSize: '0.76rem', marginTop: '0.35rem' }}>
+                        Atualizado: {new Date(h.dataEnvio).toLocaleString('pt-BR')}
                       </div>
                     </div>
-                    <div style={{display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>
-                      <button className="btn btn-success" style={{padding: '0.35rem 0.75rem', fontSize: '0.8rem'}} onClick={() => carregarRegistro(h.funcionarioId)}>
-                        Ver / Atualizar
+                    <div style={{ display: 'flex', gap: '0.35rem' }}>
+                      <button className="btn btn-xs btn-soft-primary" onClick={() => carregarRegistro(h.funcionarioId)}>
+                        Atualizar
                       </button>
-                      <button className="btn btn-danger" style={{padding: '0.35rem 0.75rem', fontSize: '0.8rem'}} onClick={() => deletarHistorico(h.funcionarioId)}>
-                        Limpar / Excluir
+                      <button className="btn btn-xs btn-soft-danger" onClick={() => deletarHistorico(h.funcionarioId)} title="Excluir">
+                        <Trash2 size={12} />
                       </button>
                     </div>
                   </div>
@@ -188,6 +224,8 @@ export default function Documentos() {
           </div>
         </div>
       </div>
+
+      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

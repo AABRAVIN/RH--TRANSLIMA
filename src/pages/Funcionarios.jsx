@@ -1,13 +1,19 @@
-import React, { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Calendar, Edit3, Search, Trash2, UserCheck, UserPlus } from 'lucide-react';
 import { FUNCOES } from '../utils/data';
 import { salvarDado } from '../lib/sync';
+import Toast from '../components/Toast';
 
 export default function Funcionarios() {
   const [funcionarios, setFuncionarios] = useState([]);
   const [formData, setFormData] = useState({ id: null, nome: '', cpf: '', nascimento: '', funcao: '' });
   const [isEditing, setIsEditing] = useState(false);
+  const [busca, setBusca] = useState('');
+  const [filtroFuncao, setFiltroFuncao] = useState('');
+  const [toast, setToast] = useState(null);
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const saved = localStorage.getItem('funcionarios_rh');
@@ -30,6 +36,19 @@ export default function Funcionarios() {
     }
   }, [location.state]);
 
+  const filtrados = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    return funcionarios.filter(f => {
+      if (filtroFuncao && f.funcao !== filtroFuncao) return false;
+      if (!q) return true;
+      return (
+        (f.nome || '').toLowerCase().includes(q) ||
+        (f.cpf || '').includes(q) ||
+        (f.funcao || '').toLowerCase().includes(q)
+      );
+    });
+  }, [funcionarios, busca, filtroFuncao]);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -38,15 +57,17 @@ export default function Funcionarios() {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!formData.nome || !formData.cpf || !formData.funcao) {
-      alert("Preencha Nome, CPF e Função.");
+      setToast({ texto: 'Preencha Nome, CPF e Função.', tipo: 'erro' });
       return;
     }
 
     let updated;
     if (isEditing) {
       updated = funcionarios.map(f => f.id === formData.id ? { ...formData } : f);
+      setToast({ texto: 'Dados do funcionário atualizados!', tipo: 'ok' });
     } else {
       updated = [...funcionarios, { ...formData, id: Date.now() }];
+      setToast({ texto: 'Funcionário cadastrado com sucesso!', tipo: 'ok' });
     }
 
     setFuncionarios(updated);
@@ -61,10 +82,11 @@ export default function Funcionarios() {
   };
 
   const handleDelete = (id) => {
-    if (window.confirm("Deseja realmente excluir este funcionário?")) {
+    if (window.confirm('Deseja realmente excluir este funcionário?')) {
       const updated = funcionarios.filter(f => f.id !== id);
       setFuncionarios(updated);
       salvarDado('funcionarios_rh', updated);
+      setToast({ texto: 'Funcionário excluído.', tipo: 'info' });
     }
   };
 
@@ -76,22 +98,31 @@ export default function Funcionarios() {
   return (
     <div>
       <div className="page-header">
-        <h1 className="page-title">Cadastro de Funcionários</h1>
+        <div>
+          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <UserCheck size={26} style={{ color: 'var(--primary)' }} />
+            Cadastro de Funcionários
+          </h1>
+          <p className="page-subtitle">
+            {funcionarios.length} colaborador(es) cadastrado(s). Suas funções e exames continuam vinculados automaticamente.
+          </p>
+        </div>
       </div>
 
       <div className="grid-2">
         <div className="card">
-          <h2 style={{ marginBottom: '1.5rem', color: 'var(--primary-color)' }}>
+          <h2>
+            <UserPlus size={18} style={{ color: 'var(--primary)' }} />
             {isEditing ? 'Editar Funcionário' : 'Novo Funcionário'}
           </h2>
           <form onSubmit={handleSubmit}>
             <div className="form-group">
-              <label className="form-label">Nome Completo</label>
+              <label className="form-label">Nome Completo *</label>
               <input type="text" className="form-control" name="nome" value={formData.nome} onChange={handleChange} required />
             </div>
-            <div className="grid-2">
+            <div className="grid-2" style={{ gap: '0.85rem', gridTemplateColumns: '1fr 1fr' }}>
               <div className="form-group">
-                <label className="form-label">CPF</label>
+                <label className="form-label">CPF *</label>
                 <input type="text" className="form-control" name="cpf" value={formData.cpf} onChange={handleChange} required />
               </div>
               <div className="form-group">
@@ -100,18 +131,18 @@ export default function Funcionarios() {
               </div>
             </div>
             <div className="form-group">
-              <label className="form-label">Função</label>
+              <label className="form-label">Função *</label>
               <select className="form-control" name="funcao" value={formData.funcao} onChange={handleChange} required>
                 <option value="">Selecione...</option>
                 {FUNCOES.map(f => <option key={f} value={f}>{f}</option>)}
               </select>
             </div>
-            <div style={{ display: 'flex', gap: '1rem' }}>
+            <div style={{ display: 'flex', gap: '0.6rem' }}>
               <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
-                {isEditing ? 'Salvar Alterações' : 'Cadastrar'}
+                {isEditing ? 'Salvar Alterações' : 'Cadastrar Funcionário'}
               </button>
               {isEditing && (
-                <button type="button" className="btn" style={{ backgroundColor: '#e5e7eb' }} onClick={cancelEdit}>
+                <button type="button" className="btn btn-outline" onClick={cancelEdit}>
                   Cancelar
                 </button>
               )}
@@ -120,25 +151,72 @@ export default function Funcionarios() {
         </div>
 
         <div className="card">
-          <h2 style={{ marginBottom: '1.5rem', color: 'var(--primary-color)' }}>Lista de Funcionários</h2>
-          <div style={{ maxHeight: '500px', overflowY: 'auto' }}>
-            {funcionarios.map(f => (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+            <h2 style={{ marginBottom: 0 }}>Colaboradores ({filtrados.length})</h2>
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+            <div style={{ position: 'relative', flex: '1 1 180px' }}>
+              <Search size={14} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+              <input
+                type="text"
+                className="form-control"
+                style={{ paddingLeft: '2rem', paddingTop: '0.45rem', paddingBottom: '0.45rem' }}
+                placeholder="Buscar nome ou CPF..."
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+              />
+            </div>
+            <select
+              className="form-control"
+              style={{ flex: '0 1 190px', paddingTop: '0.45rem', paddingBottom: '0.45rem' }}
+              value={filtroFuncao}
+              onChange={(e) => setFiltroFuncao(e.target.value)}
+            >
+              <option value="">Todas as funções</option>
+              {FUNCOES.map(f => <option key={f} value={f}>{f}</option>)}
+            </select>
+          </div>
+
+          <div style={{ maxHeight: '520px', overflowY: 'auto' }}>
+            {filtrados.map(f => (
               <div key={f.id} className="doctor-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
                 <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                  <div className="doctor-name">{f.nome}</div>
-                  <div className="doctor-details"><strong>CPF:</strong> {f.cpf} | <strong>Nascimento:</strong> {f.nascimento ? f.nascimento.split('-').reverse().join('/') : '-'}</div>
-                  <div className="doctor-details"><strong>Função:</strong> {f.funcao}</div>
+                  <div className="doctor-name" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    {f.nome}
+                    <span className="badge" style={{ background: '#eff6ff', color: '#1d4ed8' }}>{f.funcao}</span>
+                  </div>
+                  <div className="doctor-details">
+                    <strong>CPF:</strong> {f.cpf} · <strong>Nascimento:</strong> {f.nascimento ? f.nascimento.split('-').reverse().join('/') : '-'}
+                  </div>
                 </div>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button className="btn btn-primary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.85rem' }} onClick={() => handleEdit(f)}>Editar</button>
-                  <button className="btn btn-danger" style={{ padding: '0.35rem 0.75rem', fontSize: '0.85rem' }} onClick={() => handleDelete(f.id)}>Excluir</button>
+                <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                  <button
+                    className="btn btn-xs btn-soft-primary"
+                    onClick={() => navigate('/', { state: { funcionarioId: f.id } })}
+                    title="Abrir na Agenda de Exames"
+                  >
+                    <Calendar size={12} /> Agenda
+                  </button>
+                  <button className="btn btn-xs btn-outline" onClick={() => handleEdit(f)} title="Editar">
+                    <Edit3 size={12} /> Editar
+                  </button>
+                  <button className="btn btn-xs btn-soft-danger" onClick={() => handleDelete(f.id)} title="Excluir">
+                    <Trash2 size={12} />
+                  </button>
                 </div>
               </div>
             ))}
-            {funcionarios.length === 0 && <p style={{ color: 'var(--text-secondary)' }}>Nenhum funcionário cadastrado.</p>}
+            {filtrados.length === 0 && (
+              <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '1.5rem 0' }}>
+                Nenhum funcionário encontrado.
+              </p>
+            )}
           </div>
         </div>
       </div>
+
+      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

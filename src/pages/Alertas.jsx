@@ -1,6 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Bell, Car, CalendarPlus, Copy, CheckCircle2, MessageCircle, CheckCheck } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bell,
+  Car,
+  CalendarPlus,
+  Copy,
+  CheckCircle2,
+  MessageCircle,
+  CheckCheck,
+  Search
+} from 'lucide-react';
 import {
   getAlertasExames,
   montarAvisoMotorista,
@@ -14,20 +24,12 @@ import {
   getContatoStyle,
   TIPOS_EXAME_MENSAGEM
 } from '../utils/alertas';
+import Toast from '../components/Toast';
 
 function StatusBadge({ status }) {
   const s = getStatusStyle(status);
   return (
-    <span style={{
-      backgroundColor: s.bg,
-      color: s.color,
-      padding: '0.25rem 0.6rem',
-      borderRadius: '9999px',
-      fontSize: '0.72rem',
-      fontWeight: '700',
-      whiteSpace: 'nowrap',
-      display: 'inline-block'
-    }}>
+    <span className="badge" style={{ backgroundColor: s.bg, color: s.color }}>
       {getStatusLabel(status)}
     </span>
   );
@@ -36,16 +38,7 @@ function StatusBadge({ status }) {
 function ContatoBadge({ status }) {
   const s = getContatoStyle(status);
   return (
-    <span style={{
-      backgroundColor: s.bg,
-      color: s.color,
-      padding: '0.25rem 0.6rem',
-      borderRadius: '9999px',
-      fontSize: '0.72rem',
-      fontWeight: '700',
-      whiteSpace: 'nowrap',
-      display: 'inline-block'
-    }}>
+    <span className="badge" style={{ backgroundColor: s.bg, color: s.color }}>
       {getContatoLabel(status)}
     </span>
   );
@@ -54,12 +47,14 @@ function ContatoBadge({ status }) {
 export default function Alertas() {
   const navigate = useNavigate();
   const [aba, setAba] = useState('exames');
+  const [busca, setBusca] = useState('');
   const [, setAtualizar] = useState(0);
   const [copiado, setCopiado] = useState(null);
   const [contatos, setContatos] = useState({});
   const [popupPedido, setPopupPedido] = useState(null);
   const [tipoExame, setTipoExame] = useState('Periódico');
   const [popupCard, setPopupCard] = useState(null);
+  const [toast, setToast] = useState(null);
 
   useEffect(() => {
     setContatos(getContatos());
@@ -68,15 +63,22 @@ export default function Alertas() {
     return () => window.removeEventListener('focus', onFocus);
   }, []);
 
-  // `atualizar` força o re-render (e recálculo) quando a janela volta a ficar em foco
   const alertas = getAlertasExames();
-
   const pendentes = alertas.filter(a => a.status !== 'OK');
   const vencidos = alertas.filter(a => a.status === 'VENCIDO');
   const vencendo = alertas.filter(a => a.status === 'VENCENDO');
   const semRegistro = alertas.filter(a => a.status === 'SEM_REGISTRO');
 
-  const motoristasPendentes = pendentes.filter(a => a.motorista);
+  const pendentesFiltrados = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    if (!q) return pendentes;
+    return pendentes.filter(a =>
+      (a.funcionario.nome || '').toLowerCase().includes(q) ||
+      (a.funcionario.funcao || '').toLowerCase().includes(q)
+    );
+  }, [pendentes, busca]);
+
+  const motoristasPendentes = pendentesFiltrados.filter(a => a.motorista);
 
   const contatoDe = (a) => contatos[a.funcionario.id] || 'nao_contactado';
 
@@ -100,6 +102,7 @@ export default function Alertas() {
       document.body.removeChild(ta);
     }
     setCopiado(id);
+    setToast({ texto: 'Mensagem copiada!', tipo: 'ok' });
     setTimeout(() => setCopiado(null), 2500);
   };
 
@@ -130,43 +133,40 @@ export default function Alertas() {
   };
 
   const resumoCards = [
-    { titulo: 'Vencidos', valor: vencidos.length, cor: '#dc2626', bg: '#fee2e2', lista: vencidos },
-    { titulo: 'Vencendo em 30 dias', valor: vencendo.length, cor: '#9a3412', bg: '#ffedd5', lista: vencendo },
-    { titulo: 'Sem registro', valor: semRegistro.length, cor: '#854d0e', bg: '#fef08a', lista: semRegistro },
-    { titulo: 'Total a fazer', valor: pendentes.length, cor: '#1e40af', bg: '#dbeafe', lista: pendentes },
-    { titulo: 'Não contactados', valor: naoContactados, cor: '#374151', bg: '#f3f4f6', lista: pendentes.filter(a => contatoDe(a) === 'nao_contactado') },
-    { titulo: 'Mensagem enviada', valor: enviados, cor: '#1e40af', bg: '#dbeafe', lista: pendentes.filter(a => contatoDe(a) === 'enviado') },
-    { titulo: 'Dia confirmado', valor: confirmados, cor: '#065f46', bg: '#d1fae5', lista: pendentes.filter(a => contatoDe(a) === 'confirmado') }
+    { titulo: 'Vencidos', valor: vencidos.length, cor: '#dc2626', lista: vencidos },
+    { titulo: 'Vencendo (30d)', valor: vencendo.length, cor: '#d97706', lista: vencendo },
+    { titulo: 'Sem registro', valor: semRegistro.length, cor: '#ca8a04', lista: semRegistro },
+    { titulo: 'Total a fazer', valor: pendentes.length, cor: '#2563eb', lista: pendentes },
+    { titulo: 'Não contactados', valor: naoContactados, cor: '#475569', lista: pendentes.filter(a => contatoDe(a) === 'nao_contactado') },
+    { titulo: 'Msg enviada', valor: enviados, cor: '#0284c7', lista: pendentes.filter(a => contatoDe(a) === 'enviado') },
+    { titulo: 'Dia confirmado', valor: confirmados, cor: '#059669', lista: pendentes.filter(a => contatoDe(a) === 'confirmado') }
   ];
 
   const botoesContato = (a) => {
     const status = contatoDe(a);
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', alignItems: 'flex-start' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'flex-start' }}>
         <ContatoBadge status={status} />
-        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
           <button
-            className="btn btn-success"
-            style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}
+            className="btn btn-xs btn-soft-success"
             title="Copiar mensagem perguntando o dia disponível"
             onClick={() => abrirPopupPedido(a)}
           >
-            {copiado === a.funcionario.id ? <><CheckCircle2 size={13} /> Copiado!</> : <><Copy size={13} /> Copiar msg</>}
+            {copiado === a.funcionario.id ? <><CheckCircle2 size={12} /> Copiado!</> : <><Copy size={12} /> Copiar msg</>}
           </button>
           {status === 'enviado' && (
             <button
-              className="btn btn-primary"
-              style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}
+              className="btn btn-xs btn-soft-primary"
               title="Marcar que o colaborador confirmou o dia"
               onClick={() => mudarContato(a, 'confirmado')}
             >
-              <CheckCheck size={13} /> Confirmou
+              <CheckCheck size={12} /> Confirmou
             </button>
           )}
           {status === 'confirmado' && (
             <button
-              className="btn"
-              style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem', background: '#e5e7eb', color: '#374151' }}
+              className="btn btn-xs btn-outline"
               onClick={() => mudarContato(a, 'enviado')}
             >
               Desfazer
@@ -177,257 +177,229 @@ export default function Alertas() {
     );
   };
 
-  const tabelaExames = (lista) => (
-    <div style={{ overflowX: 'auto' }}>
-      <table className="table" style={{ minWidth: '900px' }}>
-        <thead>
-          <tr style={{ textAlign: 'left' }}>
-            <th>Colaborador</th>
-            <th>Status exame</th>
-            <th>Último exame</th>
-            <th>Próximo vencimento</th>
-            <th>Exames do periódico</th>
-            <th>Contato</th>
-            <th style={{ textAlign: 'right' }}>Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lista.map(a => (
-            <tr key={a.funcionario.id}>
-              <td>
-                <strong>{a.funcionario.nome}</strong><br />
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{a.funcionario.funcao}</span>
-              </td>
-              <td>
-                <StatusBadge status={a.status} />
-                {a.status === 'VENCIDO' && a.vencidos.length > 0 && (
-                  <div style={{ fontSize: '0.75rem', color: '#991b1b', marginTop: '0.35rem', fontWeight: 600 }}>
-                    {a.vencidos.join(', ')}
-                  </div>
-                )}
-                {a.status === 'VENCENDO' && a.vencendoAgora?.length > 0 && (
-                  <div style={{ fontSize: '0.75rem', color: '#9a3412', marginTop: '0.35rem', fontWeight: 600 }}>
-                    {a.vencendoAgora.map(v => `${v.exame} (${v.dias}d)`).join(', ')}
-                  </div>
-                )}
-                {a.status === 'EM_ABERTO' && a.naoRealizados?.length > 0 && (
-                  <div style={{ fontSize: '0.75rem', color: '#1e40af', marginTop: '0.35rem', fontWeight: 600 }}>
-                    falta: {a.naoRealizados.join(', ')}
-                  </div>
-                )}
-              </td>
-              <td>{formatarData(a.ultimoExame)}</td>
-              <td>
-                {formatarData(a.proximaData)}
-                {a.status === 'VENCENDO' && (
-                  <div style={{ fontSize: '0.75rem', color: '#9a3412', marginTop: '0.25rem', fontWeight: 600 }}>
-                    falta(m) {a.diasRestantes} dia(s)
-                  </div>
-                )}
-              </td>
-              <td style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                {a.exames.join(', ')}
-              </td>
-              <td>{botoesContato(a)}</td>
-              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                <button
-                  className="btn btn-primary"
-                  style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}
-                  onClick={() => irParaAgendamento(a)}
-                >
-                  <CalendarPlus size={14} />
-                  Agendar
-                </button>
-              </td>
-            </tr>
-          ))}
-          {lista.length === 0 && (
-            <tr>
-              <td colSpan="7" style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-                Nenhum colaborador pendente. Tudo em dia!
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
-
-  const cartaoMotorista = (a) => (
-    <div key={a.funcionario.id} className="doctor-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-          <div className="doctor-name" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <Car size={18} style={{ color: 'var(--primary)', flexShrink: 0 }} />
-            {a.funcionario.nome}
-            <StatusBadge status={a.status} />
-            <ContatoBadge status={contatoDe(a)} />
-          </div>
-          <div className="doctor-details"><strong>Função:</strong> {a.funcionario.funcao}</div>
-          <div className="doctor-details"><strong>Último exame:</strong> {formatarData(a.ultimoExame)} | <strong>Próximo:</strong> {formatarData(a.proximaData)}</div>
-          <div className="doctor-details"><strong>Exames:</strong> {a.exames.join(', ')}</div>
-        </div>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button className="btn btn-success" style={{ padding: '0.45rem 0.85rem', fontSize: '0.85rem' }} onClick={() => copiarAviso(a)}>
-            {copiado === a.funcionario.id ? <><CheckCircle2 size={15} /> Copiado!</> : <><MessageCircle size={15} /> Copiar aviso</>}
-          </button>
-          <button className="btn btn-primary" style={{ padding: '0.45rem 0.85rem', fontSize: '0.85rem' }} onClick={() => irParaAgendamento(a)}>
-            <CalendarPlus size={15} /> Agendar
-          </button>
-        </div>
-      </div>
-      <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-        {contatoDe(a) !== 'confirmado' && (
-          <button
-            className="btn"
-            style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', background: '#e5e7eb', color: '#374151' }}
-            onClick={() => mudarContato(a, contatoDe(a) === 'nao_contactado' ? 'enviado' : 'confirmado')}
-          >
-            <CheckCheck size={14} />
-            {contatoDe(a) === 'nao_contactado' ? 'Marcar: mensagem enviada' : 'Marcar: confirmou o dia'}
-          </button>
-        )}
-        {contatoDe(a) === 'confirmado' && (
-          <button
-            className="btn"
-            style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', background: '#e5e7eb', color: '#374151' }}
-            onClick={() => mudarContato(a, 'enviado')}
-          >
-            Desfazer confirmação
-          </button>
-        )}
-      </div>
-    </div>
-  );
-
-  const tabStyle = (ativa) => ({
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-    padding: '0.6rem 1.1rem',
-    borderRadius: '10px',
-    border: '1px solid ' + (ativa ? 'transparent' : 'var(--border-color)'),
-    background: ativa ? 'var(--primary)' : 'var(--bg-card)',
-    color: ativa ? '#fff' : 'var(--text-dark)',
-    fontWeight: 600,
-    fontSize: '0.9rem',
-    cursor: 'pointer',
-    fontFamily: 'inherit',
-    transition: 'all 0.2s ease'
-  });
-
   return (
     <div>
       <div className="page-header">
-        <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <Bell size={28} style={{ color: 'var(--primary)' }} />
-          Alertas de Exames
-        </h1>
+        <div>
+          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Bell size={26} style={{ color: 'var(--primary)' }} />
+            Alertas e Avisos de Exames
+          </h1>
+          <p className="page-subtitle">
+            Acompanhe exames vencidos, a vencer e o contato via WhatsApp antes de agendar.
+          </p>
+        </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '2rem' }}>
-        <button style={tabStyle(aba === 'exames')} onClick={() => setAba('exames')}>
-          <AlertTriangle size={17} />
-          Exames a Fazer ({pendentes.length})
-        </button>
-        <button style={tabStyle(aba === 'motoristas')} onClick={() => setAba('motoristas')}>
-          <Car size={17} />
-          Avisos Motoristas ({motoristasPendentes.length})
-        </button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+        <div className="pill-tabs">
+          <button className={`pill-tab ${aba === 'exames' ? 'active' : ''}`} onClick={() => setAba('exames')}>
+            <AlertTriangle size={15} />
+            Exames a Fazer ({pendentes.length})
+          </button>
+          <button className={`pill-tab ${aba === 'motoristas' ? 'active' : ''}`} onClick={() => setAba('motoristas')}>
+            <Car size={15} />
+            Avisos Motoristas ({pendentes.filter(a => a.motorista).length})
+          </button>
+        </div>
+
+        <div style={{ position: 'relative', minWidth: '240px', flex: '0 1 320px' }}>
+          <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+          <input
+            type="text"
+            className="form-control"
+            style={{ paddingLeft: '2.2rem', paddingTop: '0.45rem', paddingBottom: '0.45rem' }}
+            placeholder="Filtrar colaborador ou função..."
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+          />
+        </div>
       </div>
 
       {aba === 'exames' && (
         <div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
+          <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
             {resumoCards.map(c => (
               <div
                 key={c.titulo}
-                className="card"
-                role="button"
-                tabIndex={0}
-                onClick={() => setPopupCard(c)}
-                onKeyDown={(e) => { if (e.key === 'Enter') setPopupCard(c); }}
-                style={{
-                  padding: '1.25rem', marginBottom: 0, background: c.bg, border: 'none',
-                  cursor: c.valor > 0 ? 'pointer' : 'default',
-                  transition: 'transform 0.15s ease, box-shadow 0.15s ease'
-                }}
-                onMouseEnter={(e) => { if (c.valor > 0) { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 6px 16px rgba(0,0,0,0.12)'; } }}
-                onMouseLeave={(e) => { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = ''; }}
+                className={`kpi-card ${c.valor > 0 ? 'clickable' : ''}`}
+                style={{ borderLeft: `4px solid ${c.cor}` }}
+                onClick={() => c.valor > 0 && setPopupCard(c)}
               >
-                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: c.cor, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{c.titulo}</div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: c.cor, marginTop: '0.35rem' }}>{c.valor}</div>
+                <div style={{ fontSize: '0.71rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>{c.titulo}</div>
+                <div style={{ fontSize: '1.6rem', fontWeight: 800, color: c.cor, marginTop: '0.2rem' }}>{c.valor}</div>
                 {c.valor > 0 && (
-                  <div style={{ fontSize: '0.7rem', color: c.cor, opacity: 0.7, marginTop: '0.35rem', fontWeight: 600 }}>
-                    clique para ver quem
-                  </div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>clique p/ listar</div>
                 )}
               </div>
             ))}
           </div>
 
           <div className="card">
-            <h2 style={{ marginBottom: '0.5rem' }}>
-              <AlertTriangle size={20} style={{ color: 'var(--warning)' }} />
+            <h2 style={{ marginBottom: '0.35rem' }}>
+              <AlertTriangle size={18} style={{ color: 'var(--warning)' }} />
               Colaboradores com exames pendentes
             </h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
-              Use "Copiar msg" para enviar a pergunta do dia disponível, marque "Confirmou" quando responder e clique em Agendar quando souber a data.
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem', marginBottom: '1.25rem' }}>
+              Envie a mensagem perguntando o dia disponível, marque quando confirmar e clique em Agendar para abrir as 3 etapas na Agenda.
             </p>
-            {tabelaExames(pendentes)}
+
+            <div style={{ overflowX: 'auto' }}>
+              <table className="table" style={{ minWidth: '880px' }}>
+                <thead>
+                  <tr>
+                    <th>Colaborador</th>
+                    <th>Situação</th>
+                    <th>Último exame</th>
+                    <th>Próximo vencimento</th>
+                    <th>Exames do periódico</th>
+                    <th>Contato</th>
+                    <th style={{ textAlign: 'right' }}>Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pendentesFiltrados.map(a => (
+                    <tr key={a.funcionario.id}>
+                      <td>
+                        <strong>{a.funcionario.nome}</strong><br />
+                        <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{a.funcionario.funcao}</span>
+                      </td>
+                      <td>
+                        <StatusBadge status={a.status} />
+                        {a.status === 'VENCIDO' && a.vencidos.length > 0 && (
+                          <div style={{ fontSize: '0.74rem', color: '#991b1b', marginTop: '0.3rem', fontWeight: 600 }}>
+                            {a.vencidos.join(', ')}
+                          </div>
+                        )}
+                        {a.status === 'VENCENDO' && a.vencendoAgora?.length > 0 && (
+                          <div style={{ fontSize: '0.74rem', color: '#9a3412', marginTop: '0.3rem', fontWeight: 600 }}>
+                            {a.vencendoAgora.map(v => `${v.exame} (${v.dias}d)`).join(', ')}
+                          </div>
+                        )}
+                        {a.status === 'EM_ABERTO' && a.naoRealizados?.length > 0 && (
+                          <div style={{ fontSize: '0.74rem', color: '#1e40af', marginTop: '0.3rem', fontWeight: 600 }}>
+                            falta: {a.naoRealizados.join(', ')}
+                          </div>
+                        )}
+                      </td>
+                      <td>{formatarData(a.ultimoExame)}</td>
+                      <td>
+                        {formatarData(a.proximaData)}
+                        {a.status === 'VENCENDO' && (
+                          <div style={{ fontSize: '0.74rem', color: '#9a3412', marginTop: '0.2rem', fontWeight: 600 }}>
+                            falta(m) {a.diasRestantes} dia(s)
+                          </div>
+                        )}
+                      </td>
+                      <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)', maxWidth: '240px' }}>
+                        {a.exames.filter(e => !(a.dispensados || []).includes(e)).join(', ')}
+                        {(a.dispensados || []).length > 0 && (
+                          <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.2rem' }}>
+                            Dispensados: {a.dispensados.join(', ')}
+                          </div>
+                        )}
+                      </td>
+                      <td>{botoesContato(a)}</td>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <button className="btn btn-sm btn-primary" onClick={() => irParaAgendamento(a)}>
+                          <CalendarPlus size={14} /> Agendar
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {pendentesFiltrados.length === 0 && (
+                    <tr>
+                      <td colSpan="7" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+                        Nenhum colaborador pendente. Tudo em dia!
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
 
       {aba === 'motoristas' && (
         <div className="card">
-          <h2 style={{ marginBottom: '0.5rem' }}>
-            <Car size={20} style={{ color: 'var(--primary)' }} />
+          <h2 style={{ marginBottom: '0.35rem' }}>
+            <Car size={19} style={{ color: 'var(--primary)' }} />
             Motoristas que precisam agendar
           </h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
-            Copie o aviso pronto e envie ao motorista pelo WhatsApp, acompanhe o contato e clique em Agendar para abrir o formulário já preenchido.
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem', marginBottom: '1.25rem' }}>
+            Copie o aviso pronto para o WhatsApp e clique em Agendar para abrir as etapas do motorista.
           </p>
+
           {motoristasPendentes.length === 0 && (
             <p style={{ color: 'var(--text-muted)' }}>Nenhum motorista com exame pendente. Tudo em dia!</p>
           )}
-          {motoristasPendentes.map(cartaoMotorista)}
+
+          {motoristasPendentes.map(a => (
+            <div key={a.funcionario.id} className="doctor-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
+                <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+                  <div className="doctor-name" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <Car size={17} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+                    {a.funcionario.nome}
+                    <StatusBadge status={a.status} />
+                    <ContatoBadge status={contatoDe(a)} />
+                  </div>
+                  <div className="doctor-details"><strong>Função:</strong> {a.funcionario.funcao}</div>
+                  <div className="doctor-details"><strong>Último exame:</strong> {formatarData(a.ultimoExame)} · <strong>Próximo:</strong> {formatarData(a.proximaData)}</div>
+                  <div className="doctor-details"><strong>Exames:</strong> {a.exames.join(', ')}</div>
+                </div>
+                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <button className="btn btn-sm btn-success" onClick={() => copiarAviso(a)}>
+                    {copiado === a.funcionario.id ? <><CheckCircle2 size={14} /> Copiado!</> : <><MessageCircle size={14} /> Copiar aviso</>}
+                  </button>
+                  <button className="btn btn-sm btn-primary" onClick={() => irParaAgendamento(a)}>
+                    <CalendarPlus size={14} /> Agendar
+                  </button>
+                </div>
+              </div>
+              <div style={{ marginTop: '0.65rem', display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                {contatoDe(a) !== 'confirmado' ? (
+                  <button
+                    className="btn btn-xs btn-outline"
+                    onClick={() => mudarContato(a, contatoDe(a) === 'nao_contactado' ? 'enviado' : 'confirmado')}
+                  >
+                    <CheckCheck size={13} />
+                    {contatoDe(a) === 'nao_contactado' ? 'Marcar: mensagem enviada' : 'Marcar: confirmou o dia'}
+                  </button>
+                ) : (
+                  <button className="btn btn-xs btn-outline" onClick={() => mudarContato(a, 'enviado')}>
+                    Desfazer confirmação
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
       {popupPedido && (
-        <div
-          style={{
-            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            zIndex: 200, padding: '1rem'
-          }}
-          onClick={() => setPopupPedido(null)}
-        >
-          <div
-            className="card"
-            style={{ width: '100%', maxWidth: '420px', margin: 0, maxHeight: '90vh', overflowY: 'auto' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 style={{ marginBottom: '0.35rem', fontSize: '1.1rem' }}>
-              <MessageCircle size={19} style={{ color: 'var(--primary)' }} />
+        <div className="modal-backdrop" onClick={() => setPopupPedido(null)}>
+          <div className="modal-dialog" style={{ maxWidth: '420px' }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginBottom: '0.25rem' }}>
+              <MessageCircle size={18} style={{ color: 'var(--primary)' }} />
               Qual exame será realizado?
             </h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
-              Colaborador: <strong style={{ color: 'var(--text-dark)' }}>{popupPedido.funcionario.nome}</strong>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', marginBottom: '1rem' }}>
+              Colaborador: <strong style={{ color: 'var(--dark)' }}>{popupPedido.funcionario.nome}</strong>
             </p>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1.5rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '1.25rem' }}>
               {TIPOS_EXAME_MENSAGEM.map(tipo => (
                 <label
                   key={tipo}
                   style={{
                     display: 'flex', alignItems: 'center', gap: '0.6rem',
-                    padding: '0.7rem 0.9rem', borderRadius: '10px', cursor: 'pointer',
-                    border: '2px solid ' + (tipoExame === tipo ? 'var(--primary)' : 'var(--border-color)'),
-                    background: tipoExame === tipo ? 'rgba(0,0,0,0.03)' : 'transparent',
+                    padding: '0.6rem 0.85rem', borderRadius: '10px', cursor: 'pointer',
+                    border: '1.5px solid ' + (tipoExame === tipo ? 'var(--primary)' : 'var(--border-color)'),
+                    background: tipoExame === tipo ? 'var(--primary-soft)' : '#fff',
                     fontWeight: tipoExame === tipo ? 700 : 500,
-                    fontSize: '0.92rem'
+                    fontSize: '0.9rem'
                   }}
                 >
                   <input
@@ -442,16 +414,10 @@ export default function Alertas() {
               ))}
             </div>
 
-            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-              <button
-                className="btn"
-                style={{ background: '#e5e7eb', color: '#374151' }}
-                onClick={() => setPopupPedido(null)}
-              >
-                Cancelar
-              </button>
+            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+              <button className="btn btn-outline" onClick={() => setPopupPedido(null)}>Cancelar</button>
               <button className="btn btn-success" onClick={confirmarPopupPedido}>
-                <Copy size={15} /> Copiar mensagem
+                <Copy size={14} /> Copiar mensagem
               </button>
             </div>
           </div>
@@ -459,85 +425,50 @@ export default function Alertas() {
       )}
 
       {popupCard && (
-        <div
-          style={{
-            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            zIndex: 200, padding: '1rem'
-          }}
-          onClick={() => setPopupCard(null)}
-        >
-          <div
-            className="card"
-            style={{
-              width: '100%', maxWidth: '480px', margin: 0, maxHeight: '85vh', overflowY: 'auto',
-              borderTop: `5px solid ${popupCard.cor}`
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.35rem', gap: '0.5rem' }}>
-              <h2 style={{ fontSize: '1.1rem', color: popupCard.cor }}>
-                {popupCard.titulo} ({popupCard.valor})
-              </h2>
-              <button
-                onClick={() => setPopupCard(null)}
-                aria-label="Fechar"
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '1.2rem', lineHeight: 1, padding: '0 0.25rem' }}
-              >
-                ✕
-              </button>
+        <div className="modal-backdrop" onClick={() => setPopupCard(null)}>
+          <div className="modal-dialog" style={{ maxWidth: '500px', borderTop: `4px solid ${popupCard.cor}` }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+              <h2 style={{ marginBottom: 0, color: popupCard.cor }}>{popupCard.titulo} ({popupCard.valor})</h2>
+              <button className="btn btn-xs btn-outline" onClick={() => setPopupCard(null)}>✕</button>
             </div>
-
-            {popupCard.lista.length === 0 && (
-              <p style={{ color: 'var(--text-muted)', marginTop: '1rem' }}>Nenhum colaborador nesta categoria.</p>
-            )}
 
             {popupCard.lista.map(a => (
               <div
                 key={a.funcionario.id}
                 style={{
-                  padding: '0.8rem 0.9rem', borderBottom: '1px solid var(--border-color)',
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                  gap: '0.75rem', flexWrap: 'wrap'
+                  padding: '0.7rem 0.25rem',
+                  borderBottom: '1px solid var(--border-color)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '0.75rem',
+                  flexWrap: 'wrap'
                 }}
               >
                 <div style={{ minWidth: 0, flex: '1 1 200px' }}>
-                  <div style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '0.92rem' }}>{a.funcionario.nome}</div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                    {a.funcionario.funcao}
-                    {a.status === 'VENCIDO' && a.vencidos.length > 0 && (
-                      <span style={{ color: '#991b1b', fontWeight: 600 }}> — {a.vencidos.join(', ')}</span>
-                    )}
-                    {a.status === 'VENCENDO' && (
-                      <span style={{ color: '#9a3412', fontWeight: 600 }}> — vence em {a.diasRestantes} dia(s) ({formatarData(a.proximaData)})</span>
-                    )}
-                  </div>
+                  <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{a.funcionario.nome}</div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{a.funcionario.funcao}</div>
                 </div>
-                <div style={{ display: 'flex', gap: '0.4rem', flexShrink: 0 }}>
+                <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                   <StatusBadge status={a.status} />
                   <button
-                    className="btn btn-primary"
-                    style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}
+                    className="btn btn-xs btn-primary"
                     onClick={() => { setPopupCard(null); irParaAgendamento(a); }}
                   >
-                    <CalendarPlus size={13} /> Agendar
+                    <CalendarPlus size={12} /> Agendar
                   </button>
                 </div>
               </div>
             ))}
 
-            <div style={{ marginTop: '1.25rem', textAlign: 'right' }}>
-              <button
-                className="btn"
-                style={{ background: '#e5e7eb', color: '#374151' }}
-                onClick={() => setPopupCard(null)}
-              >
-                Fechar
-              </button>
+            <div style={{ marginTop: '1rem', textAlign: 'right' }}>
+              <button className="btn btn-outline" onClick={() => setPopupCard(null)}>Fechar</button>
             </div>
           </div>
         </div>
       )}
+
+      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

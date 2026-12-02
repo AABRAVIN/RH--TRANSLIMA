@@ -37,7 +37,9 @@ const getDataRealizacaoExame = (registros, exame) => {
  */
 const consolidarExamesConcluidos = (registros) => {
   const concluidos = new Set();
+  const dispensados = new Set();
   const datas = {};
+  const hoje = new Date();
 
   registros.forEach(a => {
     // Se o registro foi marcado como Finalizado sem examesConcluidos detalhados,
@@ -57,9 +59,25 @@ const consolidarExamesConcluidos = (registros) => {
         datas[e] = a.dataRealizacao || a.data;
       }
     });
+    // Exames dispensados ("não precisa fazer") do ciclo ativo ou recente
+    const refData = a.dataRealizacao || a.data || (a.dataCriacao ? a.dataCriacao.slice(0, 10) : null);
+    let recente = true;
+    if (a.status === 'Finalizado' && refData) {
+      try {
+        recente = differenceInDays(hoje, parseISO(refData)) <= 365;
+      } catch {
+        recente = true;
+      }
+    }
+    if (recente) {
+      (a.examesDispensados || []).forEach(e => dispensados.add(e));
+    }
   });
 
-  return { concluidos: [...concluidos], datas };
+  // Se o exame foi concluído posteriormente, prevalece como concluído
+  concluidos.forEach(e => dispensados.delete(e));
+
+  return { concluidos: [...concluidos], dispensados: [...dispensados], datas };
 };
 
 export const getAlertasExames = () => {
@@ -74,7 +92,6 @@ export const getAlertasExames = () => {
     if (examesPeriodicos.length === 0) return;
 
     const doFuncionario = agendamentos.filter(a => pertenceAoFuncionario(a, f));
-    const periodicos = doFuncionario.filter(a => a.tipoNome === 'Periódico');
 
     // Usa TODOS os registros do funcionário (Admissional, Periódico, etc.)
     // para verificar se os exames foram feitos e ainda estão válidos
@@ -82,9 +99,10 @@ export const getAlertasExames = () => {
       ((b.dataRealizacao || b.data || '') < (a.dataRealizacao || a.data || '') ? -1 : 1)
     );
 
-    // Consolida exames concluídos de TODOS os registros (qualquer tipo)
-    const { concluidos: todosConcluidosArr, datas: todasDatas } = consolidarExamesConcluidos(todosRegistros);
+    // Consolida exames concluídos e dispensados de TODOS os registros (qualquer tipo)
+    const { concluidos: todosConcluidosArr, dispensados: todosDispensadosArr, datas: todasDatas } = consolidarExamesConcluidos(todosRegistros);
     const todosConcluidosSet = new Set(todosConcluidosArr);
+    const todosDispensadosSet = new Set(todosDispensadosArr);
 
     const finalizados = doFuncionario
       .filter(a => a.status === 'Finalizado' && (a.dataRealizacao || a.data))
@@ -101,15 +119,19 @@ export const getAlertasExames = () => {
 
     // Verifica se tem algum exame concluído em qualquer registro (qualquer tipo)
     const temAlgumConcluido = todosConcluidosArr.length > 0;
+    const todosResolvidos = examesPeriodicos.every(e => todosConcluidosSet.has(e) || todosDispensadosSet.has(e));
 
     if (!temAlgumConcluido && todosRegistros.length === 0) {
       status = 'SEM_REGISTRO';
-    } else if (!temAlgumConcluido && todosRegistros.length > 0) {
+    } else if (!temAlgumConcluido && todosRegistros.length > 0 && !todosResolvidos) {
       status = 'EM_ABERTO';
     } else {
       let menorVencimento = null;
 
       examesPeriodicos.forEach(exame => {
+        if (todosDispensadosSet.has(exame) && !todosConcluidosSet.has(exame)) {
+          return;
+        }
         const dataRealizacao = todasDatas[exame] || getDataRealizacaoExame(todosRegistros, exame);
         if (!dataRealizacao) {
           naoRealizados.push(exame);
@@ -130,28 +152,25 @@ export const getAlertasExames = () => {
       proximaData = menorVencimento;
       diasRestantes = menorVencimento ? differenceInDays(menorVencimento, hoje) : null;
 
-      const todosExamesConcluidos = examesPeriodicos.every(e => todosConcluidosSet.has(e));
-
       if (vencidos.length > 0) {
         status = 'VENCIDO';
       } else if (vencendoAgora.length > 0) {
         status = 'VENCENDO';
       } else if (naoRealizados.length > 0) {
         status = 'EM_ABERTO';
-      } else if (todosExamesConcluidos) {
-        status = 'OK';
       } else {
         status = 'OK';
       }
     }
 
-    const examesFaltando = examesPeriodicos.filter(e => !todosConcluidosSet.has(e));
+    const examesFaltando = examesPeriodicos.filter(e => !todosConcluidosSet.has(e) && !todosDispensadosSet.has(e));
     const temRegistroNaoFinalizado = doFuncionario.some(a => a.status !== 'Finalizado');
-    const estaEmAberto = examesFaltando.length > 0 || (temRegistroNaoFinalizado && !examesPeriodicos.every(e => todosConcluidosSet.has(e)));
+    const estaEmAberto = examesFaltando.length > 0 || (temRegistroNaoFinalizado && !todosResolvidos);
 
     alertas.push({
       funcionario: f,
       exames: examesPeriodicos,
+      dispensados: todosDispensadosArr,
       ultimoExame: ultimo ? (ultimo.dataRealizacao || ultimo.data) : null,
       proximaData,
       diasRestantes,

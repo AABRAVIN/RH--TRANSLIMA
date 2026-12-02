@@ -70,6 +70,55 @@ export const isExameLaboratorio = (exame) => {
   return EXAMES_LABORATORIO.some(p => e.includes(p));
 };
 
+/* Ordem recomendada das 3 etapas do processo de exames (flexível: pode ser feita em qualquer ordem) */
+export const ETAPAS_EXAME = [
+  {
+    id: 'laboratorio',
+    ordem: 1,
+    titulo: '1. Laboratoriais',
+    subtitulo: 'Sangue, urina, fezes e toxicológico',
+    curto: 'Laboratoriais',
+    cor: '#059669',
+    bg: '#ecfdf5',
+    borda: '#a7f3d0'
+  },
+  {
+    id: 'clinica',
+    ordem: 2,
+    titulo: '2. Audiometria e Outros',
+    subtitulo: 'Audiometria, ECG, imagem e complementares',
+    curto: 'Audiometria / Outros',
+    cor: '#7c3aed',
+    bg: '#f5f3ff',
+    borda: '#ddd6fe'
+  },
+  {
+    id: 'medico',
+    ordem: 3,
+    titulo: '3. Clínico (Médico)',
+    subtitulo: 'Avaliação clínica ocupacional e acuidade visual',
+    curto: 'Clínico',
+    cor: '#2563eb',
+    bg: '#eff6ff',
+    borda: '#bfdbfe'
+  }
+];
+
+const PALAVRAS_MEDICO = [
+  'avaliação clínica', 'avaliacao clinica', 'clínico', 'clinico',
+  'acuidade', 'aso', 'médic', 'medic', 'anamnese', 'psicossoc', 'psicol'
+];
+const PALAVRAS_LAB_EXTRA = ['toxicol', 'sangue', 'vhs', 'tsh', 'psa', 'beta', 'lipid', 'gama'];
+
+export const getEtapaExame = (exame) => {
+  const e = (exame || '').toLowerCase();
+  if (PALAVRAS_MEDICO.some(p => e.includes(p))) return 'medico';
+  if (PALAVRAS_LAB_EXTRA.some(p => e.includes(p)) || EXAMES_LABORATORIO.some(p => e.includes(p))) {
+    return 'laboratorio';
+  }
+  return 'clinica';
+};
+
 export const CHECKLIST_DOCUMENTOS = [
   "CPF",
   "Foto 3X4",
