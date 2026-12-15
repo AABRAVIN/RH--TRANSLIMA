@@ -650,10 +650,11 @@ h1, h2, h3, h4, h5, h6 {
   background: rgba(15, 23, 42, 0.55);
   backdrop-filter: blur(4px);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   z-index: 250;
-  padding: 1rem;
+  padding: 5vh 1rem 2rem;
+  overflow-y: auto;
 }
 
 .modal-dialog {
