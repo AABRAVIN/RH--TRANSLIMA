@@ -573,31 +573,6 @@ export default function Agendamento() {
         </div>
       </div>
 
-      {/* KPIs rápidos */}
-      <div className="kpi-grid">
-        <div className="kpi-card clickable" onClick={() => setFiltroAba('abertos')} style={{ borderLeft: '4px solid var(--primary)' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Em Aberto</div>
-          <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--dark)', marginTop: '0.2rem' }}>{contadores.abertos}</div>
-        </div>
-        <div className="kpi-card clickable" onClick={() => setFiltroAba('abertos')} style={{ borderLeft: '4px solid #0284c7' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Com Data Marcada</div>
-          <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#0284c7', marginTop: '0.2rem' }}>{contadores.agendados}</div>
-        </div>
-        <div className="kpi-card clickable" onClick={() => setFiltroAba('concluidos')} style={{ borderLeft: '4px solid var(--success)' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Concluídos</div>
-          <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--success)', marginTop: '0.2rem' }}>{contadores.concluidos}</div>
-        </div>
-        <div className="kpi-card clickable" onClick={() => navigate('/alertas')} style={{ borderLeft: '4px solid var(--warning)' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span>Alertas Pendentes</span>
-            <Bell size={14} style={{ color: 'var(--warning)' }} />
-          </div>
-          <div style={{ fontSize: '1.65rem', fontWeight: 800, color: pendentesAlerta.length > 0 ? 'var(--warning)' : 'var(--success)', marginTop: '0.2rem' }}>
-            {pendentesAlerta.length}
-          </div>
-        </div>
-      </div>
-
       {/* Painel de Novo Agendamento */}
       {mostrarNovo && (
         <div className="card fade-in" style={{ borderColor: 'var(--primary-light)', background: '#ffffff' }}>
