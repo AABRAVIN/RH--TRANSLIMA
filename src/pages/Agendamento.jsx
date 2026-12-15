@@ -1397,7 +1397,7 @@ export default function Agendamento() {
                     const examesProc = (modalSolicitacao.exames || []).map(e => typeof e === 'string' ? e : e.nome).filter(Boolean);
                     const opcoes = solicForm.destino === 'fono'
                       ? ['Audiometria']
-                      : Array.from(new Set([...examesProc, 'Glicose', 'Hemograma', 'Toxicológico']));
+                      : Array.from(new Set([...examesProc, 'Glicose', 'Hemograma', 'Toxicológico', 'ECG 12 derivações']));
                     return opcoes.map((exame) => {
                       const marcado = (solicForm.examesSelecionados || []).includes(exame);
                       return (
