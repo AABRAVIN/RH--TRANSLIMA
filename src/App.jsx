@@ -326,8 +326,9 @@ function App() {
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(9, 13, 22, 0.85)',
-            backdropFilter: 'blur(8px)',
+            background: 'rgba(9, 13, 22, 0.55)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -336,25 +337,48 @@ function App() {
             padding: '1.5rem'
           }}
         >
-          <img
-            src="/aab-easter.png"
-            alt="AAB"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '320px', width: '80%', objectFit: 'contain', filter: 'drop-shadow(0 12px 32px rgba(0,0,0,0.6))' }}
-          />
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
-              marginTop: '1rem',
-              color: '#ffffff',
-              fontWeight: 800,
-              fontSize: '1.05rem',
-              letterSpacing: '1.5px',
-              textAlign: 'center',
-              textShadow: '0 2px 10px rgba(0,0,0,0.6)'
+              background: 'rgba(255, 255, 255, 0.08)',
+              border: '1px solid rgba(255, 255, 255, 0.18)',
+              borderRadius: '24px',
+              padding: '2.25rem 3rem',
+              backdropFilter: 'blur(16px)',
+              boxShadow: '0 24px 48px rgba(0, 0, 0, 0.45)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '1rem'
             }}
           >
-            CRIADO POR AABRAVIN EM 07/10/2026
+            <div
+              style={{
+                fontSize: '4.5rem',
+                fontWeight: 900,
+                letterSpacing: '-4px',
+                lineHeight: 1,
+                background: 'linear-gradient(135deg, #93c5fd 0%, #3b82f6 45%, #1e3a8a 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                filter: 'drop-shadow(0 6px 18px rgba(59, 130, 246, 0.45))',
+                fontFamily: 'Outfit, Inter, sans-serif'
+              }}
+            >
+              aab
+            </div>
+            <div
+              style={{
+                color: '#f8fafc',
+                fontWeight: 800,
+                fontSize: '1rem',
+                letterSpacing: '1.8px',
+                textAlign: 'center',
+                textShadow: '0 2px 10px rgba(0,0,0,0.5)'
+              }}
+            >
+              CRIADO POR AABRAVIN EM 07/10/2026
+            </div>
           </div>
         </div>
       )}
