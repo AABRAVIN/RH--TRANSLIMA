@@ -1,15 +1,15 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
 
 :root {
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
+  --primary: #0052cc;
+  --primary-hover: #003d99;
   --primary-light: #e0e7ff;
   --primary-soft: #eff6ff;
-  --primary-color: #4f46e5;
+  --primary-color: #0052cc;
   --secondary-color: #059669;
   --danger-color: #dc2626;
   --text-secondary: #64748b;
-  --accent-cyan: #06b6d4;
+  --accent-cyan: #0088ff;
 
   --success: #059669;
   --success-hover: #047857;
@@ -22,10 +22,10 @@
   --violet: #7c3aed;
   --violet-soft: #f5f3ff;
 
-  --dark: #090d16;
+  --dark: #06112e;
   --text-dark: #0f172a;
   --text-muted: #64748b;
-  --bg-app: #f1f5f9;
+  --bg-app: #f0f5ff;
   --bg-card: rgba(255, 255, 255, 0.92);
   --border-color: rgba(148, 163, 184, 0.28);
   --input-border: #cbd5e1;
@@ -80,7 +80,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .sidebar {
   width: 268px;
-  background: linear-gradient(180deg, #090d16 0%, #0f172a 60%, #111827 100%);
+  background: linear-gradient(180deg, #06112e 0%, #0f172a 60%, #111827 100%);
   color: #ffffff;
   display: flex;
   flex-direction: column;
@@ -316,7 +316,7 @@ h1, h2, h3, h4, h5, h6 {
 .page-title {
   font-size: 1.65rem;
   font-weight: 800;
-  background: linear-gradient(135deg, #0f172a 0%, #4f46e5 55%, #06b6d4 100%);
+  background: linear-gradient(135deg, #0f172a 0%, #0052cc 55%, #0088ff 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   line-height: 1.2;
