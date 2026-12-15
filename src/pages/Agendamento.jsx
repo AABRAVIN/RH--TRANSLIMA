@@ -486,26 +486,62 @@ export default function Agendamento() {
   };
 
   const abrirModalSolicitacao = (proc) => {
+    const examesBase = (proc.exames || []).map(e => typeof e === 'string' ? e : e.nome).filter(Boolean);
     setSolicForm({
       empresa: EMPRESA_PADRAO.empresa,
       cnpj: EMPRESA_PADRAO.cnpj,
-      dataDesejada: hojeISO()
+      dataDesejada: hojeISO(),
+      destino: 'clinica', // 'clinica' | 'laboratorio' | 'fono' | 'outra'
+      examesSelecionados: examesBase,
+      outraEspecialidade: ''
     });
     setModalSolicitacao(proc);
   };
 
-  const textoSolicitacaoAtual = modalSolicitacao
-    ? montarMsgSolicitacao({
-        empresa: solicForm.empresa,
-        cnpj: solicForm.cnpj,
-        cpf: modalSolicitacao.cpf,
-        nome: modalSolicitacao.nome,
-        nascimento: modalSolicitacao.nascimento,
-        funcao: modalSolicitacao.funcao,
-        tipoNome: modalSolicitacao.tipoNome,
-        dataDesejada: solicForm.dataDesejada
-      })
-    : '';
+  const toggleExameSolicitacao = (exame) => {
+    setSolicForm((p) => {
+      const atual = p.examesSelecionados || [];
+      const existe = atual.includes(exame);
+      return {
+        ...p,
+        examesSelecionados: existe ? atual.filter((x) => x !== exame) : [...atual, exame]
+      };
+    });
+  };
+
+  const textoSolicitacaoAtual = (() => {
+    if (!modalSolicitacao) return '';
+    const base = montarMsgSolicitacao({
+      empresa: solicForm.empresa,
+      cnpj: solicForm.cnpj,
+      cpf: modalSolicitacao.cpf,
+      nome: modalSolicitacao.nome,
+      nascimento: modalSolicitacao.nascimento,
+      funcao: modalSolicitacao.funcao,
+      tipoNome: modalSolicitacao.tipoNome,
+      dataDesejada: solicForm.dataDesejada
+    });
+
+    if (solicForm.destino === 'laboratorio') {
+      const lista = (solicForm.examesSelecionados || []).map((e) => `🔹 ${e}`).join('\n');
+      return base.replace('*Solicitação de Agendamento*', '*Solicitação de Exame Laboratorial*') +
+        (lista ? `\n\n*Exames a Realizar:*\n${lista}` : '');
+    }
+
+    if (solicForm.destino === 'fono') {
+      const lista = (solicForm.examesSelecionados || ['Audiometria']).map((e) => `🔹 ${e}`).join('\n');
+      return base.replace('*Solicitação de Agendamento*', '*Solicitação - Fonoaudiologia*') +
+        (lista ? `\n\n*Exames a Realizar:*\n${lista}` : '');
+    }
+
+    if (solicForm.destino === 'outra') {
+      const esp = (solicForm.outraEspecialidade || '').trim();
+      return base.replace('*Solicitação de Agendamento*', esp ? `*Solicitação - ${esp}*` : '*Solicitação de Agendamento*') +
+        (esp ? `\nEspecialidade / Exame: ${esp}` : '');
+    }
+
+    return base;
+  })();
 
   return (
     <div>
@@ -1323,10 +1359,101 @@ export default function Agendamento() {
               </div>
             </div>
 
+            <div className="form-group">
+              <label className="form-label">Destino da Solicitação</label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.4rem' }}>
+                {[
+                  { id: 'clinica', label: 'Clínica' },
+                  { id: 'laboratorio', label: 'Laboratório' },
+                  { id: 'fono', label: 'Fonoaudióloga' },
+                  { id: 'outra', label: 'Outra' }
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`btn btn-xs ${solicForm.destino === opt.id ? 'btn-primary' : 'btn-outline'}`}
+                    onClick={() => {
+                      const examesBase = (modalSolicitacao.exames || []).map(e => typeof e === 'string' ? e : e.nome).filter(Boolean);
+                      setSolicForm((p) => ({
+                        ...p,
+                        destino: opt.id,
+                        examesSelecionados: opt.id === 'fono' ? ['Audiometria'] : examesBase
+                      }));
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {(solicForm.destino === 'laboratorio' || solicForm.destino === 'fono') && (
+              <div className="form-group">
+                <label className="form-label">
+                  {solicForm.destino === 'fono' ? 'Exame Fonoaudiológico' : 'Exames para o Laboratório'}
+                </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                  {(() => {
+                    const examesProc = (modalSolicitacao.exames || []).map(e => typeof e === 'string' ? e : e.nome).filter(Boolean);
+                    const opcoes = solicForm.destino === 'fono'
+                      ? ['Audiometria']
+                      : Array.from(new Set([...examesProc, 'Glicose', 'Hemograma', 'Toxicológico']));
+                    return opcoes.map((exame) => {
+                      const marcado = (solicForm.examesSelecionados || []).includes(exame);
+                      return (
+                        <label
+                          key={exame}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            padding: '0.3rem 0.6rem',
+                            borderRadius: '8px',
+                            border: `1px solid ${marcado ? 'var(--primary)' : 'var(--border-color)'}`,
+                            background: marcado ? 'var(--primary-light)' : '#fff',
+                            fontSize: '0.8rem',
+                            cursor: 'pointer',
+                            fontWeight: marcado ? 600 : 400
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={marcado}
+                            onChange={() => toggleExameSolicitacao(exame)}
+                          />
+                          {exame}
+                        </label>
+                      );
+                    });
+                  })()}
+                </div>
+              </div>
+            )}
+
+            {solicForm.destino === 'outra' && (
+              <div className="form-group">
+                <label className="form-label">Qual especialidade ou exame?</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Ex: Oftalmologista, Cardiologista, Eletrocardiograma..."
+                  value={solicForm.outraEspecialidade || ''}
+                  onChange={(e) => setSolicForm((p) => ({ ...p, outraEspecialidade: e.target.value }))}
+                />
+              </div>
+            )}
+
             <pre className="message-box">{textoSolicitacaoAtual}</pre>
 
-            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
+            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '1rem', flexWrap: 'wrap' }}>
               <button className="btn btn-outline" onClick={() => setModalSolicitacao(null)}>Fechar</button>
+              <button
+                className="btn"
+                style={{ background: '#25D366', color: '#fff' }}
+                onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(textoSolicitacaoAtual)}`, '_blank', 'noopener,noreferrer')}
+              >
+                <MessageCircle size={15} /> WhatsApp
+              </button>
               <button
                 className="btn btn-success"
                 onClick={() => copiarParaClipboard(textoSolicitacaoAtual, 'Solicitação copiada!')}
