@@ -48,7 +48,7 @@ export const getTipoLocal = (id) =>
 
 /* Validade de cada exame para uso (meses):
    - Laboratório (sangue, urina etc.): 3 meses
-   - Toxicológico: 12 meses (1 ano)
+   - Toxicológico: 30 meses (sorteio periódico MTE)
    - Demais (médico, clínica, audiometria...): 12 meses */
 const EXAMES_LABORATORIO = [
   'hemograma', 'glicose', 'glicemia', 'urina', 'fezes', 'copro', 'colesterol',
@@ -59,7 +59,7 @@ const EXAMES_LABORATORIO = [
 
 export const getValidadeMesesExame = (exame) => {
   const e = (exame || '').toLowerCase();
-  if (e.includes('toxicol')) return 12;
+  if (e.includes('toxicol')) return 30;
   if (EXAMES_LABORATORIO.some(p => e.includes(p))) return 3;
   return 12;
 };
@@ -172,7 +172,7 @@ export const getExamesNecessarios = (funcao, tipoExameId) => {
       "Glicose": ["Adm", "Per", "Mud"],
       "Hemograma": ["Adm", "Dem", "Per", "Rett", "Mud"],
       "Acuidade Visual": ["Adm", "Per", "Rett", "Mud"],
-      "Toxicológico": ["Adm", "Dem", "Per"]
+      "Toxicológico": ["Adm", "Dem"]
     };
 
     for (const [exame, tiposValidos] of Object.entries(regrasMotorista)) {
