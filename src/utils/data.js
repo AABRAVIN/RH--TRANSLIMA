@@ -169,7 +169,6 @@ export const getExamesNecessarios = (funcao, tipoExameId) => {
   if (isMotorista) {
     const regrasMotorista = {
       "Audiometria Tonal Ocupacional": ["Adm", "Dem", "Per", "Rett", "Mud"],
-      "ECG convencional": ["Adm", "Per", "Rett", "Mud"],
       "Glicose": ["Adm", "Per", "Mud"],
       "Hemograma": ["Adm", "Dem", "Per", "Rett", "Mud"],
       "Acuidade Visual": ["Adm", "Per", "Rett", "Mud"],
