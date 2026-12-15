@@ -736,3 +736,9 @@ h1, h2, h3, h4, h5, h6 {
   .card { padding: 1.1rem; border-radius: 14px; }
   .grid-2 { grid-template-columns: 1fr; gap: 1rem; }
 }
+
+/* Polish visual para tabelas (Controle Geral) */
+table tbody tr { transition: background 0.15s ease; }
+table tbody tr:hover td { background: rgba(79, 70, 229, 0.035); }
+table td { vertical-align: middle; }
+
