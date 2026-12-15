@@ -316,7 +316,9 @@ h1, h2, h3, h4, h5, h6 {
 .page-title {
   font-size: 1.65rem;
   font-weight: 800;
-  color: var(--dark);
+  background: linear-gradient(135deg, #0f172a 0%, #4f46e5 55%, #06b6d4 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
   line-height: 1.2;
 }
 
@@ -329,11 +331,13 @@ h1, h2, h3, h4, h5, h6 {
 /* Cards */
 .card {
   background: var(--bg-card);
-  border-radius: 16px;
+  backdrop-filter: blur(12px);
+  border-radius: 18px;
   padding: 1.5rem;
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border-color);
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(99, 102, 241, 0.16);
   margin-bottom: 1.5rem;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .card h2 {
@@ -459,8 +463,16 @@ h1, h2, h3, h4, h5, h6 {
   border-radius: 7px;
 }
 
-.btn-primary { background-color: var(--primary); color: #fff; }
-.btn-primary:hover:not(:disabled) { background-color: var(--primary-hover); box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28); }
+.btn-primary {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--accent-cyan) 100%);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.3);
+}
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--primary-hover) 0%, #0891b2 100%);
+  box-shadow: 0 6px 20px rgba(79, 70, 229, 0.45), 0 0 12px rgba(6, 182, 212, 0.3);
+  transform: translateY(-1px);
+}
 
 .btn-success { background-color: var(--success); color: #fff; }
 .btn-success:hover:not(:disabled) { background-color: var(--success-hover); box-shadow: 0 4px 12px rgba(5, 150, 105, 0.28); }
