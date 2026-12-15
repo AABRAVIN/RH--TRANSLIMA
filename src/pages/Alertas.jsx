@@ -133,9 +133,6 @@ export default function Alertas() {
   };
 
   const resumoCards = [
-    { titulo: 'Vencidos', valor: vencidos.length, cor: '#dc2626', lista: vencidos },
-    { titulo: 'Vencendo (30d)', valor: vencendo.length, cor: '#d97706', lista: vencendo },
-    { titulo: 'Sem registro', valor: semRegistro.length, cor: '#ca8a04', lista: semRegistro },
     { titulo: 'Total a fazer', valor: pendentes.length, cor: '#2563eb', lista: pendentes },
     { titulo: 'Não contactados', valor: naoContactados, cor: '#475569', lista: pendentes.filter(a => contatoDe(a) === 'nao_contactado') },
     { titulo: 'Msg enviada', valor: enviados, cor: '#0284c7', lista: pendentes.filter(a => contatoDe(a) === 'enviado') },
