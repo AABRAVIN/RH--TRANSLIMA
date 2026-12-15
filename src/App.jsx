@@ -35,6 +35,8 @@ function App() {
   const [totalPendentes, setTotalPendentes] = useState(0);
   const [statusNuvem, setStatusNuvem] = useState('conectando');
   const [versaoDados, setVersaoDados] = useState(0);
+  const [cliquesLogo, setCliquesLogo] = useState(0);
+  const [mostrarEasterEgg, setMostrarEasterEgg] = useState(false);
   const location = useLocation();
 
   useEffect(() => {
@@ -153,7 +155,20 @@ function App() {
       <aside className={`sidebar ${menuAberto ? 'sidebar-open' : ''}`}>
         <div className="sidebar-brand">
           <div className="sidebar-logo-wrap">
-            <img src="/logo.png" alt="Translima" />
+            <img
+              src="/logo.png"
+              alt="Translima"
+              onClick={() => {
+                const next = cliquesLogo + 1;
+                if (next >= 7) {
+                  setMostrarEasterEgg(true);
+                  setCliquesLogo(0);
+                } else {
+                  setCliquesLogo(next);
+                }
+              }}
+              style={{ cursor: 'default', userSelect: 'none' }}
+            />
           </div>
           <span className="sidebar-subtitle">Recursos Humanos</span>
         </div>
@@ -305,6 +320,44 @@ function App() {
           </Suspense>
         </div>
       </div>
+      {mostrarEasterEgg && (
+        <div
+          onClick={() => setMostrarEasterEgg(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(9, 13, 22, 0.85)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 9999,
+            padding: '1.5rem'
+          }}
+        >
+          <img
+            src="/aab-easter.png"
+            alt="AAB"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: '320px', width: '80%', objectFit: 'contain', filter: 'drop-shadow(0 12px 32px rgba(0,0,0,0.6))' }}
+          />
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              marginTop: '1rem',
+              color: '#ffffff',
+              fontWeight: 800,
+              fontSize: '1.05rem',
+              letterSpacing: '1.5px',
+              textAlign: 'center',
+              textShadow: '0 2px 10px rgba(0,0,0,0.6)'
+            }}
+          >
+            CRIADO POR AABRAVIN EM 07/10/2026
+          </div>
+        </div>
+      )}
     </div>
   );
 }
